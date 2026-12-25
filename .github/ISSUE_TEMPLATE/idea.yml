@@ -1,0 +1,15 @@
+name: Idea or new job board
+description: Suggest a board, a country, a field or a feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: For a job board, give the address of its public list of PhD positions.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Who would it help, and how?

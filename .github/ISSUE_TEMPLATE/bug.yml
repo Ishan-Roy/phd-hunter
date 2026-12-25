@@ -1,0 +1,34 @@
+name: Something is broken
+description: A command fails, a board returns nothing, or a result is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Do not paste or attach your CV, profile, tracker, letters, emails or `dashboard.html`.
+        For a security problem, use the private report linked on the previous page instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error message
+      description: Paste the message. Take out names, email addresses and folder paths first.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: macOS, Python 3.12, Claude Code
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Personal data
+      options:
+        - label: I checked that there is no personal data in this issue.
+          required: true

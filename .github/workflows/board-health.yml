@@ -15,6 +15,7 @@ jobs:
   check:
     if: ${{ !github.event.repository.fork }}  # not in forks, whatever the account is called
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

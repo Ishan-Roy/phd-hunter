@@ -438,13 +438,13 @@ phd-hunter is small on purpose: Python standard library, plain Markdown instruct
 - Translations or field-specific variants of the files in `modes/`
 - Reports from running it in an agent CLI other than Claude Code
 
-Run the offline tests before you push. They also run in CI on Python 3.9 and 3.12.
+Run the offline tests before you push. They also run in CI on Python 3.9, 3.12 and 3.14.
 
 ```bash
 python3 -m unittest discover tests
 ```
 
-No personal data, ever, and nothing that logs in, posts, sends or gets around a bot check. Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+No personal data, ever, and nothing that logs in, posts, sends or gets around a bot check. Details in [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem? Report it privately: [SECURITY.md](SECURITY.md).
 
 ## Credits and licence
 

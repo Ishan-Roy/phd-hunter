@@ -43,10 +43,12 @@ The second one needs a `config/search.json`; copy `templates/search.example.json
 
 ## What CI does
 
-- **tests**: the offline unit tests on Python 3.9 and 3.12.
+- **tests**: the offline unit tests on Python 3.9, 3.12 and 3.14. "all tests passed" is the check that sums them up.
 - **no user data**: fails a push or pull request when any of its commits adds a file that `.gitignore` covers, even if a later commit deletes it.
-- **CodeQL**: security scan of the Python scripts.
+- **CodeQL**: security scan of the Python scripts, the dashboard's JavaScript and the workflows.
 - **board health**: weekly, opens an issue when a board parser stops returning results.
+
+Security problems do not go in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## Style
 

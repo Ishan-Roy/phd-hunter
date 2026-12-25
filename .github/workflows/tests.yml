@@ -7,10 +7,11 @@ permissions:
 jobs:
   unit:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.12"]
+        python: ["3.9", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -18,3 +19,19 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Offline tests (no network, no personal data)
         run: python3 -m unittest discover tests -v
+
+  # One name for the branch rule to require, so changing the Python versions
+  # above never leaves pull requests waiting for a check that no longer exists.
+  passed:
+    name: all tests passed
+    if: always()
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every Python version passed
+        env:
+          RESULT: ${{ needs.unit.result }}
+        run: |
+          echo "Unit tests: $RESULT"
+          [ "$RESULT" = success ]
