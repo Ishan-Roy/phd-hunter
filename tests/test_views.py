@@ -67,6 +67,13 @@ class Dashboard(Sandbox):
         self.assertEqual(len(data["postings"]), 1)
         self.assertNotRegex(page, r"__D\w+__|<link|<script src|@import|url\(")  # filled in, and loads nothing
 
+    def test_every_section_in_the_bar_exists(self):
+        page = self.page()
+        targets = re.findall(r'<a href="#([\w-]+)">', page.split("<main>")[0])
+        self.assertEqual(len(targets), 6)
+        for name in targets:
+            self.assertEqual(page.count(f'id="{name}"'), 1, name)
+
     def test_empty_folder_gives_a_page_too(self):
         self.assertIn("PhD pipeline", self.page())
 
