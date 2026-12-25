@@ -11,6 +11,23 @@
   <img src="https://img.shields.io/badge/submits_for_you-never-fbbf24?style=flat" alt="Never submits for you">
 </p>
 
+<h3 align="center">Type your topic. See the open PhD positions across Europe.</h3>
+
+```bash
+git clone https://github.com/Ishan-Roy/phd-hunter.git && cd phd-hunter
+python3 scripts/find.py "machine learning"
+```
+
+<p align="center">No account, no AI, nothing to install beyond Python and curl. It reads 25 job boards and university portals in about a minute.</p>
+
+<p align="center">
+  <img src="docs/assets/shortlist.png" alt="The page the search writes: a list of open PhD positions sorted by deadline, each with its country and days left, and the selected advert in detail beside it." width="100%">
+</p>
+
+<p align="center"><sub>A real search for "machine learning" on 25 December 2026: 50 open positions out of 3,184 listings.</sub></p>
+
+**Then let your AI assistant do the slow part.** With [Claude Code](https://claude.com/claude-code) or another agent CLI, phd-hunter checks whether *you* are eligible before it scores anything, researches the supervisor and the group, drafts your application in your own voice, and keeps track of every deadline. You read everything. **You press submit.**
+
 <p align="center">
   <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
   <a href="#the-route"><b>The route</b></a> &nbsp;·&nbsp;
@@ -20,9 +37,7 @@
   <a href="#faq"><b>FAQ</b></a>
 </p>
 
-> Independent open-source project. Not affiliated with Anthropic, EURAXESS, or any job board or university it reads.
-
-**phd-hunter turns an AI coding assistant into a research assistant for the European doctoral job market.** It finds funded PhD positions, checks whether *you* are eligible before it scores anything, researches the supervisor and the group, drafts your application in your own voice, and keeps track of every deadline. You read everything. You press submit.
+<p align="center">⭐ <b>If it finds you a position worth applying to, a star helps the next applicant find it.</b></p>
 
 <table align="center">
   <tr>
@@ -74,6 +89,8 @@ A PhD advert is not a job advert. The tool is built around the differences.
 Every mode also has a short form (`/scan`, `/evaluate`, and so on). **Paste an advert or a URL with no command and it runs `evaluate`.**
 
 ## Quick start
+
+**Only want to look?** `python3 scripts/find.py "your topic"` is all you need. Add topics, `--country Norway` or `--speaks German` to narrow it. It matches keywords; it does not know whether you are eligible. The steps below set up the full tool.
 
 You need [Claude Code](https://claude.com/claude-code) (or another agent CLI that reads `AGENTS.md`), Python 3.9+ and `curl`. Saving drafts as PDF needs only a browser. Optional: `pip install pypdf python-docx` to read PDFs during setup and export drafts to Word.
 
@@ -215,15 +232,7 @@ These are the promises. The right-hand column says how each one is held, because
 | **Push you to apply below 3.5** | By rubric: it says skip and names the dimension. You can override |
 | **Get around bot checks or logins** | In code: parsers are plain, paced `curl` requests with no login code, and `doctor.py --online` checks each board against its `robots.txt`. `watch` refuses a page whose site asks scripts to stay away. By rule: if a board shows a check, the assistant asks you to pass it or skips the board |
 | **Phone home** | In code: no telemetry and no backend. Your documents go from your machine to the AI provider you use, and nowhere else |
-<<<<<<< Updated upstream
-| **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file |
-=======
-<<<<<<< Updated upstream
-| **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a unit test fails if a personal file is ever tracked |
-=======
 | **Leak your data into git** | `.gitignore` covers every personal folder, plus PDFs, Word files, saved mail, calendars and tables wherever you save them. `doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file |
->>>>>>> Stashed changes
->>>>>>> Stashed changes
 
 Heuristics are pointers, never evidence. A flag such as `gate-language-dutch` means "this advert seems to demand Dutch", and a lead from OpenAlex means "check this person". Neither decides a verdict.
 
@@ -262,16 +271,7 @@ Where no parser exists yet, `scan` falls back to read-only web search of univers
 
 ## Two dashboards, a calendar and a batch mode
 
-<<<<<<< Updated upstream
 - **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (a shortlist to go through one position at a time, what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
-- **Shortlist with buttons.** Open advert, I applied, Save, Pass, and Undo for each (keys `O` `A` `S` `X` `U`, `J` and `K` to move). Clicks stay in your browser until you press **Export** and run `python3 scripts/dashboard.py` again: it finds `phd-progress.json` in your Downloads folder and brings each click into the tracker once. Pass only hides a position in that browser. Nothing on the page sends an application.
-=======
-<<<<<<< Updated upstream
-- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
-=======
-- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (a shortlist to go through one position at a time, what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
->>>>>>> Stashed changes
->>>>>>> Stashed changes
 - **Terminal dashboard.** `python3 scripts/tui.py` is the same pipeline in the terminal with three views (positions, applications, due). Filter, sort, read details, open adverts, track or dismiss. `--plain` prints it and exits.
 - **Calendar file.** `python3 scripts/ops.py ics` writes `data/deadlines.ics` for your calendar app.
 - **Parallel batch.** `python3 scripts/batch.py --top 8 --workers 3` runs several headless agent workers at once, one position each, and merges their scores when all are done. Run it with `--dry-run` first: every worker spends tokens on your own account, and `--cli codex|gemini|opencode` picks another agent.
@@ -314,6 +314,7 @@ Only Claude Code has been tested end to end. Reports from other CLIs are welcome
 <summary><b>Without an assistant: the scripts on their own</b></summary>
 
 ```bash
+python3 scripts/find.py "topic"                  # try it: open positions on a topic, no setup
 python3 scripts/scan.py                          # sweep the boards
 python3 scripts/watch.py add <url> --name "..."  # follow a group's openings page
 python3 scripts/enrich.py                        # read the full adverts, set signals
@@ -446,7 +447,14 @@ python3 -m unittest discover tests
 
 No personal data, ever, and nothing that logs in, posts, sends or gets around a bot check. Details in [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem? Report it privately: [SECURITY.md](SECURITY.md).
 
+## Did it help you?
+
+Got an interview or an offer? [Tell the story](https://github.com/Ishan-Roy/phd-hunter/issues/new?template=story.yml). Issues are public, so leave out anything you would not want a future supervisor to read.
+
 ## Credits and licence
+
+> Independent open-source project. Not affiliated with Anthropic, EURAXESS, or any job board or university it reads.
+
 Data on people and projects comes from [OpenAlex](https://openalex.org) and [CORDIS](https://cordis.europa.eu).
 
 ### Forks, attribution and the name

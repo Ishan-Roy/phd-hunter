@@ -40,6 +40,7 @@ is missing or still the example, run `setup` first.
 
 ## Scripts (Python 3 standard library plus curl; run from the project root)
 
+- `python3 scripts/find.py "topic" [--country C] [--speaks L] [--no-open]` open positions on a topic with no setup; writes only to `data/try/`
 - `python3 scripts/doctor.py [--online]` what is set up, what is broken
 - `python3 scripts/extract_docs.py [files]` the candidate's PDFs and DOCX to text, for setup
 - `python3 scripts/scan.py [--source S] [--query Q] [--rescore] [--boards]` sweep the boards in parallel

@@ -1,4 +1,5 @@
 """The repository itself: example files, mode files, generated files, and no personal data in git."""
+import re
 import subprocess
 import tempfile
 import unittest
@@ -78,6 +79,13 @@ class Packaging(unittest.TestCase):
             self.skipTest("git not available")
         lost = [f for f in out.stdout.splitlines() if "__pycache__" not in f and not f.endswith((".pyc", ".DS_Store"))]
         self.assertEqual(lost, [])
+
+    def test_no_merge_conflict_is_left_in_a_file(self):
+        """The README once showed its visitors both sides of an unfinished merge."""
+        marker = re.compile(r"^(?:<{7}|>{7}) ", re.M)
+        found = [str(f.relative_to(ROOT)) for d in (".", "modes", "docs", "reference", "templates", "scripts", ".github") for f in (ROOT / d).glob("*.*")
+                 if f.suffix in (".md", ".py", ".html", ".yml", ".json", ".cff", ".sh") and marker.search(f.read_text(encoding="utf-8"))]
+        self.assertEqual(found, [])
 
     def test_no_personal_file_is_tracked(self):
         """Fails if someone commits their profile, tracker or drafts."""

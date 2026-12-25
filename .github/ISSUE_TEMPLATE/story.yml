@@ -1,0 +1,27 @@
+name: It helped me
+description: An interview, an offer, or a position you would have missed
+title: "Story: "
+labels: [story]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Leave out names, email addresses and anything you would not want a future supervisor to read. Your field and country are enough.
+  - type: textarea
+    id: story
+    attributes:
+      label: What happened?
+      description: What were you looking for, what did phd-hunter find or do, and how did it turn out?
+    validations:
+      required: true
+  - type: input
+    id: field
+    attributes:
+      label: Field and country
+      placeholder: Marine ecology, Norway
+  - type: checkboxes
+    id: quote
+    attributes:
+      label: Quoting
+      options:
+        - label: The project may quote this in its README.
