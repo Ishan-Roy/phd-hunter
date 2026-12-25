@@ -3,6 +3,10 @@
 Tracker overview, deadlines, follow-ups and outcomes. Input: an optional
 update in plain words ("A003 rejected", "sent the email to Prof X").
 
+0. If the candidate used the buttons on the dashboard's shortlist and pressed
+   Export, run `python3 scripts/dashboard.py` first: it brings "I applied" and
+   "Save" into the tracker and prints what it did. Repeat those lines, and any
+   line starting with `!`, to the candidate.
 1. Apply any update with `python3 scripts/ops.py set <tid> ... --on <date>`
    (`--on` is the day it happened, so answer times are right; `ops.py submit
    <tid>` when an application went out). Statuses:

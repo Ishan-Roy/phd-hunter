@@ -10,6 +10,8 @@ from helpers import Sandbox, day, make
 import agenda  # noqa: E402
 import batch  # noqa: E402
 import dashboard  # noqa: E402
+import ops  # noqa: E402
+import progress  # noqa: E402
 import store  # noqa: E402
 import tui  # noqa: E402
 
@@ -70,12 +72,80 @@ class Dashboard(Sandbox):
     def test_every_section_in_the_bar_exists(self):
         page = self.page()
         targets = re.findall(r'<a href="#([\w-]+)">', page.split("<main>")[0])
-        self.assertEqual(len(targets), 6)
+        self.assertEqual(len(targets), 7)
         for name in targets:
             self.assertEqual(page.count(f'id="{name}"'), 1, name)
 
     def test_empty_folder_gives_a_page_too(self):
         self.assertIn("PhD pipeline", self.page())
+
+
+class Clicks(Sandbox):
+    """What the shortlist's buttons export, brought into the tracker."""
+
+    def setUp(self):
+        super().setUp()
+        self.p, self.q = make("PhD in parsing", status="new"), make("PhD in tagging", status="new")
+        self.put(self.p, self.q)
+
+    def click(self, cid, posting, status="shortlisted", on=0):
+        return {"id": cid, "kind": "track", "posting": posting["id"], "title": posting["title"], "status": status, "day": day(on)}
+
+    def export(self, *changes, name="phd-progress.json", browser="b1", when="1"):
+        store.write_atomic(self.root / "Downloads" / name, json.dumps({"browser": browser, "exported": when, "changes": list(changes)}))
+        return progress.import_clicks()
+
+    def rows(self):
+        return [(r["tid"], r["status"]) for r in store.read_csv(store.TRACKER)]
+
+    def test_each_click_is_applied_once(self):
+        done, problems = self.export(self.click("c1", self.p), self.click("c2", self.q, "applied", on=-3))
+        self.assertEqual((len(done), problems), (2, []))
+        self.assertEqual(self.rows(), [("A001", "shortlisted"), ("A002", "applied")])
+        row = store.read_csv(store.TRACKER)[1]
+        self.assertEqual((row["added"], row["next_date"]), (day(-3), day(ops.ANSWER_AFTER - 3)))
+        self.assertEqual({h["date"] for h in store.read_csv(store.HISTORY) if h["tid"] == "A002"}, {day(-3)})
+        with store.edit_tracker() as rows:
+            rows[0]["status"] = "skipped"  # changed since: the old export must not undo it
+        self.assertEqual(progress.import_clicks(), ([], []))
+        self.assertEqual(self.rows(), [("A001", "skipped"), ("A002", "applied")])
+
+    def test_save_then_applied_is_one_application(self):
+        self.export(self.click("c1", self.p), self.click("c2", self.p, "applied"))
+        self.assertEqual(self.rows(), [("A001", "applied")])
+
+    def test_applied_never_moves_an_application_back(self):
+        store.track(self.p["id"])
+        for status in ("interview", "offer", "accepted", "rejected", "withdrawn"):
+            with store.edit_tracker() as rows:
+                rows[0]["status"] = status
+            self.assertEqual(self.export(self.click("c-" + status, self.p, "applied")), ([], []))
+            self.assertEqual(self.rows(), [("A001", status)])
+
+    def test_only_the_newest_export_of_a_browser_counts(self):
+        store.write_atomic(self.root / "Downloads" / "phd-progress (1).json", json.dumps(
+            {"browser": "b1", "exported": "2", "changes": [self.click("c2", self.q)]}))
+        self.export(self.click("c1", self.p), self.click("c2", self.q), when="1")  # c1 was taken back before the second export
+        self.assertEqual([r["position"] for r in store.read_csv(store.TRACKER)], [self.q["title"]])
+        self.export(self.click("c3", self.p), name="phd-progress-other.json", browser="b2", when="0")
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_a_bad_change_does_not_stop_the_rest(self):
+        good = self.click("ok", self.q)
+        bad = [{**good, "id": "a", "posting": "gone"}, {**good, "id": "b", "status": "accepted"}, {**good, "id": "c", "day": "soon"}, {"kind": "track"}, "text",
+               {**good, "id": "d", "posting": self.p["id"][:6]}]
+        done, problems = self.export(*bad, good)
+        self.assertEqual((len(done), len(problems)), (1, len(bad)))
+        self.assertEqual(self.rows(), [("A001", "shortlisted")])
+        store.write_atomic(self.root / "Downloads" / "phd-progress-x.json", "[1")
+        self.assertIn("phd-progress-x.json was skipped", " ".join(progress.import_clicks()[1]))
+
+    def test_the_page_is_told_what_is_in_the_tracker(self):
+        self.export(self.click("c1", self.p))
+        with contextlib.redirect_stdout(io.StringIO()):
+            dashboard.main()
+        page = (self.root / "dashboard.html").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(re.search(r"^const D = (.*);$", page, re.M).group(1))["synced"], ["c1"])
 
 
 class Views(unittest.TestCase):

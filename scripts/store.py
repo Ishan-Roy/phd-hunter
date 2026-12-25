@@ -240,15 +240,15 @@ def next_tid(rows):
     return f"A{max(nums, default=0) + 1:03d}"
 
 
-def track(pid, status="shortlisted"):
-    """Copy a posting into the tracker. Returns (tid, message); tid is None when it was already there."""
-    with edit_postings() as postings, edit_tracker() as rows:
+def track(pid, status="shortlisted", on=""):
+    """Copy a posting into the tracker, dated `on` (default: today). Returns (tid, message); tid is None when it was already there."""
+    with edit_postings() as postings, edit_tracker(on) as rows:
         p = find(postings, pid)
         known = next((r for r in rows if r.get("url") and r["url"] in [p["url"]] + p.get("also_on", [])), None)
         if known:
             return None, f"Already in the tracker as {known['tid']}."
         tid = next_tid(rows)
-        rows.append({"tid": tid, "added": today().isoformat(), "institution": p.get("org", ""), "country": p.get("country", ""),
+        rows.append({"tid": tid, "added": on or today().isoformat(), "institution": p.get("org", ""), "country": p.get("country", ""),
                      "position": p["title"], "url": p["url"], "deadline": p.get("deadline", ""), "status": status,
                      "fit": p.get("fit", ""), "report": p.get("report", "")})
         p["status"], p["tid"] = "tracked", tid

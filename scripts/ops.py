@@ -243,32 +243,46 @@ def cmd_set(a):
     print(f"{row['tid']} updated.")
 
 
-def cmd_submit(a):
-    """Bookkeeping after the candidate has sent the application. Freezes what was sent, because drafts keep changing."""
-    on = iso(a.on) or store.today().isoformat()
-    row = tracker_row(store.read_csv(store.TRACKER), a.tid)
+def record_submission(tid, on, files=()):
+    """Bookkeeping after the candidate has sent the application. Freezes what was sent, because drafts keep changing.
+    Returns (tracker row, folder of the copy or None, number of files). Raises ValueError and changes nothing if it cannot."""
+    row = next((r for r in store.read_csv(store.TRACKER) if r["tid"].lower() == tid.lower()), None)
+    if not row:
+        raise ValueError(f"No tracker row {tid}.")
     packs = sorted(d for d in store.OUTPUT.glob(f"{row['tid']}-*") if d.is_dir())
-    copy = None
+    copy, files = None, [Path(f) for f in files]
     if packs:
-        files = [Path(f) for f in a.files] if a.files else sorted(f for f in packs[0].iterdir() if f.is_file() and not f.name.startswith("."))
+        files = files or sorted(f for f in packs[0].iterdir() if f.is_file() and not f.name.startswith("."))
         missing = [str(f) for f in files if not f.is_file()]
         if missing:
-            sys.exit(f"Not found: {', '.join(missing)}")
+            raise ValueError(f"Not found: {', '.join(missing)}")
         copy = packs[0] / f"submitted-{on}"
         if copy.exists():
-            sys.exit(f"{copy.relative_to(store.ROOT)} already exists. It is the record of what you sent: move it first if it is wrong.")
+            raise ValueError(f"{copy.relative_to(store.ROOT)} already exists. It is the record of what you sent: move it first if it is wrong.")
         copy.mkdir()
-        lines = [f"{row['tid']}  {row['institution']}: {row['position']}", f"Submitted on {on}. {row.get('url', '')}", ""]
+        today = store.today().isoformat()
+        lines = [f"{row['tid']}  {row['institution']}: {row['position']}", f"Submitted on {on}. {row.get('url', '')}"]
+        lines += [f"Copied on {today}: check that nothing changed in between."] if on != today else []
+        lines.append("")
         for f in files:
             shutil.copy2(f, copy / f.name)
             lines.append(f"{hashlib.sha256(f.read_bytes()).hexdigest()[:16]}  {f.stat().st_size:9d}  {f.name}")
         store.write_atomic(copy / "RECORD.txt", "\n".join(lines) + "\n")
     with store.edit_tracker(on) as rows:
-        r = tracker_row(rows, a.tid)
+        r = tracker_row(rows, tid)
         r["status"] = "applied"
         r["next_action"] = "no answer yet: send a polite enquiry"
         r["next_date"] = (dt.date.fromisoformat(on) + dt.timedelta(days=ANSWER_AFTER)).isoformat()
-    print(f"{row['tid']} recorded as applied on {on}." + (f" A copy of {len(files)} file(s) is in {copy.relative_to(store.ROOT)}." if copy
+    return row, copy, len(files)
+
+
+def cmd_submit(a):
+    on = iso(a.on) or store.today().isoformat()
+    try:
+        row, copy, count = record_submission(a.tid, on, a.files or ())
+    except ValueError as exc:
+        sys.exit(str(exc))
+    print(f"{row['tid']} recorded as applied on {on}." + (f" A copy of {count} file(s) is in {copy.relative_to(store.ROOT)}." if copy
           else f" No folder output/{row['tid']}-* was found, so there is no copy of what you sent."))
 
 

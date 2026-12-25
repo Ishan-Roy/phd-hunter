@@ -186,8 +186,8 @@ def analyse(txt, hidden=""):
             emails.append(e)
     info["contacts"] = emails[:3]
     degree = next((s for s in sentences if re.search(r"\b(master|msc|m\.sc|second[- ]cycle)", s, flags=re.I)
-                   and re.search(r"degree|hold|completed|diploma|in \w+", s, flags=re.I) and 30 < len(s) < 400), "")
-    info["degree_line"] = re.sub(r"\s+", " ", degree).strip()[:300]
+                   and re.search(r"degree|hold|completed|diploma|in \w+", s, flags=re.I) and not re.search(r"supervis|teaching|tutor", s, flags=re.I) and 30 < len(s) < 400), "")  # a duty is no requirement
+    info["degree_line"] = re.sub(r"\s+", " ", degree).strip(" •·*-–")[:300]
     info["credits"] = _line(re.search(r"(?:at least |minimum (?:of )?|minst )?\b\d{2,3}\s*(?:higher education credits?|credits?|ects|hp\b|högskolepoäng|cp\b)[^.\n]{0,90}", txt, flags=re.I), 150)
     info["start"], info["places"] = _start(txt), _places(txt)
     info["deadline"], info["deadline_unclear"] = find_deadline(txt)

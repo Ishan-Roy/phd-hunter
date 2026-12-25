@@ -246,7 +246,8 @@ Where no parser exists yet, `scan` falls back to read-only web search of univers
 
 ## Two dashboards, a calendar and a batch mode
 
-- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
+- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (a shortlist to go through one position at a time, what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
+- **Shortlist with buttons.** Open advert, I applied, Save, Pass, and Undo for each (keys `O` `A` `S` `X` `U`, `J` and `K` to move). Clicks stay in your browser until you press **Export** and run `python3 scripts/dashboard.py` again: it finds `phd-progress.json` in your Downloads folder and brings each click into the tracker once. Pass only hides a position in that browser. Nothing on the page sends an application.
 - **Terminal dashboard.** `python3 scripts/tui.py` is the same pipeline in the terminal with three views (positions, applications, due). Filter, sort, read details, open adverts, track or dismiss. `--plain` prints it and exits.
 - **Calendar file.** `python3 scripts/ops.py ics` writes `data/deadlines.ics` for your calendar app.
 - **Parallel batch.** `python3 scripts/batch.py --top 8 --workers 3` runs several headless agent workers at once, one position each, and merges their scores when all are done. Run it with `--dry-run` first: every worker spends tokens on your own account, and `--cli codex|gemini|opencode` picks another agent.
