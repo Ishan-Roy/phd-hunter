@@ -44,7 +44,7 @@ The second one needs a `config/search.json`; copy `templates/search.example.json
 ## What CI does
 
 - **tests**: the offline unit tests on Python 3.9 and 3.12.
-- **no user data in PRs**: fails a pull request that adds anything under `profile/`, `data/`, `reports/`, `output/`, `documents/` or `config/search.json`.
+- **no user data**: fails a push or pull request when any of its commits adds a file that `.gitignore` covers, even if a later commit deletes it.
 - **CodeQL**: security scan of the Python scripts.
 - **board health**: weekly, opens an issue when a board parser stops returning results.
 

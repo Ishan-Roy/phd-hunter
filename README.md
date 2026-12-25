@@ -207,7 +207,7 @@ These are the promises. The right-hand column says how each one is held, because
 | **Push you to apply below 3.5** | By rubric: it says skip and names the dimension. You can override |
 | **Get around bot checks or logins** | In code: parsers are plain, paced `curl` requests with no login code, and `doctor.py --online` checks each board against its `robots.txt`. By rule: if a board shows a check, the assistant asks you to pass it or skips the board |
 | **Phone home** | In code: no telemetry and no backend. Your documents go from your machine to the AI provider you use, and nowhere else |
-| **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a unit test fails if a personal file is ever tracked |
+| **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file |
 
 Heuristics are pointers, never evidence. A flag such as `gate-language-dutch` means "this advert seems to demand Dutch", and a lead from OpenAlex means "check this person". Neither decides a verdict.
 
@@ -301,7 +301,7 @@ python3 scripts/batch.py --dry-run               # what a batch would do
 | `data/`, `reports/`, `output/`, `documents/`, `dashboard.html` | Postings, tracker, contacts, letters, evaluations, drafts, source documents | never |
 | `modes/`, `reference/`, `templates/`, `scripts/`, `docs/` | The tool | yes |
 
-`.gitignore` enforces this, `scripts/doctor.py` checks it, and the unit test suite fails if a personal file is tracked. If you fork to contribute, work on a branch with no personal data.
+`.gitignore` enforces this, `scripts/doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file. If you fork to contribute, work on a branch with no personal data.
 
 <details>
 <summary><b>Project layout</b></summary>
