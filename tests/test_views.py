@@ -1,11 +1,15 @@
 """Batch workers, the terminal view and the shared due list."""
+import contextlib
+import io
 import json
+import re
 import unittest
 
 from helpers import Sandbox, day, make
 
 import agenda  # noqa: E402
 import batch  # noqa: E402
+import dashboard  # noqa: E402
 import store  # noqa: E402
 import tui  # noqa: E402
 
@@ -45,6 +49,26 @@ class BatchMerge(Sandbox):
     def test_failed_gate_caps_the_total(self):
         p = self.merge(dims=self.DIMS, fit=4.9, gates_failed=["Language"])
         self.assertEqual((p["fit"], p["verdict"]), (2.0, "Blocked: Language"))
+
+
+class Dashboard(Sandbox):
+    def page(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            dashboard.main()
+        return (self.root / "dashboard.html").read_text(encoding="utf-8")
+
+    def test_page_holds_the_data_and_nothing_can_break_out_of_it(self):
+        p = make("PhD in </script><img src=x onerror=alert(1)> parsing", status="new")
+        p["prefilter"] = 50
+        self.put(p)
+        page = self.page()
+        self.assertEqual(page.count("</script>"), 1)
+        data = json.loads(re.search(r"^const D = (.*);$", page, re.M).group(1))
+        self.assertEqual(len(data["postings"]), 1)
+        self.assertNotRegex(page, r"__D\w+__|<link|<script src|@import|url\(")  # filled in, and loads nothing
+
+    def test_empty_folder_gives_a_page_too(self):
+        self.assertIn("PhD pipeline", self.page())
 
 
 class Views(unittest.TestCase):

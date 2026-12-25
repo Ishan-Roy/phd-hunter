@@ -12,7 +12,6 @@ nothing except marking postings whose page is clearly gone as expired.
 """
 import argparse
 import concurrent.futures
-import re
 import sys
 from pathlib import Path
 

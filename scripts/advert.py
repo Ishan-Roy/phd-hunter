@@ -16,6 +16,24 @@ LANGS = ["Dutch", "German", "French", "Swedish", "Norwegian", "Danish", "Finnish
 PRE = r"fluen\w*|proficien\w*|command (?:of|in)|knowledge of|mastery of|speak\w*|spoken|written|native|\b[ABC][12]\b|communicat\w+ in|interviews? in|teach\w* in|skills in|competen\w+ in"
 POST = r"(?:language )?(?:skills|proficiency|is required|is a must|is essential|is necessary|required|fluen\w*|\(?[ABC][12]\b|speaker|speaking)"
 SOFT = r"\bplus\b|any other|other relevant|further languages?|additional languages?|advantage|asset|not required|not necessary|no .{0,15}(?:required|needed)|strength|preferr|willing|desirab|bonus|nice to have|optional|course|training|learn|merit|beneficial|welcome|helpful|encourag"
+
+# The same question in the words of Swedish, Norwegian, Danish, German, Dutch, French and Italian adverts.
+NATIVE = {
+    "German": r"deutsch(?:kenntniss\w*|en? sprache)?|tyska?|duits", "Swedish": r"svenska|schwedisch\w*", "Norwegian": r"norska?|norwegisch\w*",
+    "Danish": r"danska?|d[aä]nisch\w*", "Dutch": r"nederlands(?:e taal)?|niederl[aä]ndisch\w*", "French": r"fran[cç]ais|franska|franz[oö]sisch\w*|frans",
+    "Italian": r"(?:lingua )?italian[ao]|italienisch\w*", "Finnish": r"suomen kiel\w*|finska|finnisch\w*",
+    "Scandinavian": r"(?:skandinavisk\w*|nordisk\w*) spr[aåo]\w+",
+}
+KNOW = (r"kenntniss|beherrsch|flie(?:ß|ss)end|verhandlungssicher|muttersprach|sprachniveau|in wort|kunskaper i\b|behärsk|tal och skrift|uttrycka|flytande|färdighet\w* i\b|"
+        r"arbetsspråk|kommunicera|kunnskap\w* i\b|ferdighet\w* i\b|behersk|flytende|kundskab\w* i\b|skriftlig|muntlig|mundtlig|läsa och förstå|beheers|kennis van|vloeiend|"
+        r"taalvaardig|ma[iî]trise|courant|padronanza|conoscenza|\b[BC][12]\b|C-Niveau")
+# A language, not an adjective: "kunskaper i svenska", but not "det svenska rättssystemet".
+AS_NOUN = (r"(?=-|\s*(?:$|[.,;:()/–]|(?:och|eller|samt|som|är|i|på|under|krävs|båd[ea]|såväl|muntlig\w*|skriftlig\w*|und|oder|sowie|in|ist|sind|auf|mindestens|wird|"
+           r"en|of|is|op|og|er|kreves|både|et|ou|est|au|e|o|è)\b|språk|sprache|taal))")
+SOFT_NATIVE = (r"von vorteil|wünschenswert|erwünscht|idealerweise|bereitschaft|erlern|(?:nicht|kein\w*) (?:erforderlich|notwendig|voraussetzung)|kr[aä]vs? inte|kräver inte|kreves ikke|niet (?:vereist|nodig)|meriterande|fördel|inget krav|inte ett krav|tillägna|önskvärt|"
+               r"lära sig|fordel|ønskelig|\bplus\b|pluss|villig|\bpr[eé]\b|voordeel|bereid|atout|souhait|appréci|preferenzial|grundläggande|grundkenntniss")
+PAPERWORK = (r"ansök(?:an|ning)|översatt|översätt|sammanfattning|bilagor|intyg|skriven på|skrivet på|skrivas|uppsats(?:en)? |bewerbungsunterlagen|bewerbung (?:auf|in)|übersetz|"
+             r"søknad|ansøgning|oversatt|sollicitatie|candidature")
 START = r"job description|offer description|about the position|your role|the position|project description|what you will do|your tasks"
 NUMBERS = {w: i for i, w in enumerate("two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split(), 2)}
 
@@ -90,6 +108,28 @@ def _places(txt):
     return n if n and 2 <= n <= 60 else None
 
 
+def native_languages(txt):
+    """{language: "required" or "plus"} from an advert that is not in English."""
+    found = {}
+    for sent in re.split(r"(?<=[.!?;])\s+|\n|\s[-•*]\s", txt):
+        if not re.search(KNOW, sent, re.I) or re.search(PAPERWORK, sent, re.I):
+            continue
+        sent = re.sub(r"svenska \(alternativt danska eller norska\)", "skandinaviskt språk", sent, flags=re.I)  # a fixed phrase in Swedish adverts
+        for lang, names in NATIVE.items():
+            m = re.search(rf"\b(?:{names})\b{AS_NOUN}", sent, re.I)
+            if not m or not re.search(KNOW, sent[max(0, m.start() - 90):m.end() + 45], re.I):
+                continue
+            beside = sent[max(0, m.start() - 22):m.end() + 22]
+            if re.search(r"eng[le]\w+ (?:\w+/)?(?:eller|oder|of|ou|o)\b|\b(?:eller|oder|of|ou|o) (?:(?:på|i|in|auf|het|en) )?(?:engl|engels|anglais|ingles)", beside, re.I):
+                continue  # English alone is enough
+            if re.search(r"(?:eller|/) ?(?:i |på )?(?:något |ett |et )?(?:annat |annet |andet )?(?:skandinavisk|nordisk)", sent[m.end():m.end() + 60], re.I):
+                lang = "Scandinavian"  # any of them will do
+            verdict = "plus" if re.search(SOFT_NATIVE, sent[max(0, m.start() - 100):m.end() + 85], re.I) else "required"
+            if found.get(lang) != "required":
+                found[lang] = verdict
+    return found
+
+
 def digest(txt, limit=3000):
     """The advert without the menus above it: from its first heading or its first real paragraph."""
     heading, paragraph = re.search(START, txt, re.I), re.search(r"^.{110,}$", txt, re.M)
@@ -116,6 +156,9 @@ def analyse(txt, hidden=""):
             signals.append(f"lang-required:{lang}")
         elif "plus" in verdicts:
             signals.append(f"lang-plus:{lang}")
+    for lang, verdict in native_languages(txt).items():
+        if not any(s.endswith(":" + lang) for s in signals):
+            signals.append(f"lang-{verdict}:{lang}")
     low = txt.lower()
     if re.search(r"research proposal|project proposal|project outline|research statement|research plan|project description \(|research idea|forskningsplan|projektskizze|forschungskonzept|onderzoeksvoorstel", low):
         signals.append("needs-proposal")
@@ -135,7 +178,7 @@ def analyse(txt, hidden=""):
     info["salary"] = _line(re.search(r"[^.\n]{0,90}(?:€\s?\d[\d.,]{2,}|\bEUR\s?\d[\d.,]{2,}|\b(?:NOK|SEK|DKK|CHF)\s?\d[\d ., ]{2,}|£\s?\d[\d,]{3,}|TV-?L\s?E?\s?13|E\s?13 TV-?L|scale P\b)[^.\n]{0,90}", txt), 200)
     if info["salary"].count("(") > info["salary"].count(")"):  # cut off inside a remark
         info["salary"] = info["salary"][:info["salary"].rindex("(")].strip()
-    info["duration"] = _line(re.search(r"\b(?:(\d)|three|four|five)[- ]years?\b[^.\n]{0,40}|\b(36|48|60) months\b", txt, flags=re.I), 70)
+    info["duration"] = _line(re.search(r"\b(?:(\d)|three|four|five)[- ]years?\b[^.\n]{0,40}|\b(36|48|60) (?:months|Monate|månader|måneder|maanden)\b", txt, flags=re.I), 70)
     emails = []
     for e in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", txt):
         e = e.rstrip(".")

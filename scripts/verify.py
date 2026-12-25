@@ -140,7 +140,7 @@ def check(draft, sources):
             flags.append(("name", name, line, ctx))
 
     for m in re.finditer(rf"\b({LANGS})\b(?:\s*\(([^)]{{1,25}})\))?", body, flags=re.I):
-        lang, level = m.group(1), (m.group(2) or "").strip()
+        lang, level = m.group(1), re.sub(r"^(?:both|each|all)\s+", "", (m.group(2) or "").strip())
         if lang.lower() not in src_norm:
             line, ctx = where(m.group(0))
             flags.append(("language", m.group(0), line, ctx))

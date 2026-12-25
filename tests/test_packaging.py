@@ -58,6 +58,16 @@ class Packaging(unittest.TestCase):
         for path in ("profile/", "config/search.json", "data/", "reports/", "output/", "documents/", "dashboard.html"):
             self.assertIn(path, rules)
 
+    def test_no_part_of_the_tool_is_ignored_by_git(self):
+        """A file that .gitignore swallows works here and is missing for everybody else."""
+        try:
+            out = subprocess.run(["git", "ls-files", "--others", "--ignored", "--exclude-standard", "scripts", "templates", "reference", "modes", "batch", "docs", "tests"],
+                                 cwd=ROOT, capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            self.skipTest("git not available")
+        lost = [f for f in out.stdout.splitlines() if "__pycache__" not in f and not f.endswith((".pyc", ".DS_Store"))]
+        self.assertEqual(lost, [])
+
     def test_no_personal_file_is_tracked(self):
         """Fails if someone commits their profile, tracker or drafts."""
         try:

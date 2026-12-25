@@ -239,7 +239,7 @@ Where no parser exists yet, `scan` falls back to read-only web search of univers
 - **Boards change their pages.** The scan tells a site that is down from a page that changed, `doctor.py --online` checks them all, and a weekly job in this repository opens an issue when one breaks.
 - **Not scanned:** FindAPhD, DAAD, PhDportal and scholarshipdb. They block automated access, including in a browser session. Copenhagen, DTU, SDU, KU Leuven, Luxembourg, CNRS and TU Wien give a script no readable list: `scan` looks at those by web search.
 - **Country figures** in [`reference/countries.md`](reference/countries.md) are orientation, not quotes. Pay and conditions are estimates unless read from the advert or an official table in the session.
-- **Europe by default.** Name other countries under `extra_countries` in `config/search.json` to keep them too. English-language adverts are read best.
+- **Europe by default.** Name other countries under `extra_countries` in `config/search.json` to keep them too. Adverts in English are read best; in Nordic languages, German, Dutch, French and Italian the keywords, deadlines and language requirements are recognised, other details less often.
 - **It can be wrong.** Read every document before you send it, and read the papers a proposal cites.
 
 </details>

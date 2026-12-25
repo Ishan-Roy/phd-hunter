@@ -42,7 +42,7 @@ a{color:inherit;text-decoration:none;border-bottom:.4pt solid #9aa0a6}
 .row span:last-child{white-space:nowrap}
 table{border-collapse:collapse;width:100%;margin:4pt 0 8pt;font-size:9.5pt}
 th,td{text-align:left;vertical-align:top;padding:3pt 6pt 3pt 0;border-bottom:.4pt solid #c5c9cd}
-.letter p{margin-bottom:8pt}
+.letter p,.letter ul,.letter ol{margin-bottom:8pt}
 .letter,.proposal{font-size:11pt;line-height:1.5}
 .letter h1{font-size:14pt}
 .bar{font:14px/1.4 system-ui,sans-serif;max-width:210mm;margin:0 auto;padding:14px 4px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:#3c4247}

@@ -31,6 +31,9 @@ class DraftCheck(unittest.TestCase):
         self.assertIn("language", kinds)
         self.assertIn("publication", kinds)
 
+    def test_a_level_given_for_two_languages_is_understood(self):
+        self.assertEqual(self.flags("I speak Spanish and English (both C1)."), set())
+
     def test_wrong_language_level_is_flagged(self):
         self.assertIn(("language level", "English (C2)"), self.flags("I speak English (C2)."))
 

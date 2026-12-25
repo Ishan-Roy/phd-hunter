@@ -5,7 +5,7 @@
 
 What is new and why it matched, the deadlines ahead, every position worth a
 look, your applications, people, letters, and how the boards are doing. The
-page is templates/dashboard.html with your data put in; it loads nothing from
+page is templates/dashboard-page.html with your data put in; it loads nothing from
 the internet and stays on your computer.
 """
 import json
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agenda  # noqa: E402
 import store  # noqa: E402
 
-TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "dashboard.html"
+TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "dashboard-page.html"
 FIELDS = ("id", "title", "org", "country", "deadline", "deadline_unclear", "deadline_note", "url", "source", "prefilter", "fit", "status", "flags", "verdict",
           "summary", "signals", "salary", "start", "places", "report", "why", "news", "first_seen")
 AHEAD = 60  # days on the timeline

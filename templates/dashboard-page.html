@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhD pipeline</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2327;--mute:#5c666e;--line:#e2dfd6;--accent:#1f5f8b;--good:#2a7048;--warn:#955600;--bad:#a8323a;--chip:#eef2f5}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1e2327;--ink:#e8eaec;--mute:#9da7b0;--line:#2f363c;--accent:#7db8e0;--good:#6cc08b;--warn:#e0a94e;--bad:#ee8a91;--chip:#2a3137}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0;letter-spacing:-.01em;line-height:1.2}
+h2{font-size:19px;margin:40px 0 4px;letter-spacing:-.005em;line-height:1.3}
+h2+.sub{margin-bottom:12px}
+.sub{color:var(--mute);margin:2px 0 18px;max-width:70ch}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 34px;padding:14px 18px;margin:18px 0 0}
+.stats div{min-width:84px}
+.stats b{display:block;font-size:25px;font-variant-numeric:tabular-nums;line-height:1.2}
+.stats span,.small{color:var(--mute);font-size:13px}
+.new{list-style:none;margin:0;padding:0}
+.new li{display:grid;grid-template-columns:46px 1fr auto;gap:2px 14px;padding:12px 18px;border-top:1px solid var(--line)}
+.new li:first-child{border-top:0}
+.new .score{font-variant-numeric:tabular-nums;font-weight:650;font-size:17px;text-align:right}
+.new .t{font-weight:600}
+.new .d{text-align:right;white-space:nowrap}
+.new .w{grid-column:2/-1}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+input,select,button{font:inherit}
+input,select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:40px}
+input[type=search]{flex:1;min-width:200px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{padding:0;font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
+th button{all:unset;box-sizing:border-box;width:100%;padding:10px 14px;cursor:pointer}
+th button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+tr:last-child td{border-bottom:0}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;background:var(--chip);border-radius:5px;padding:0 7px;font-size:12.5px;line-height:1.6;margin:3px 5px 0 0}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.empty{padding:18px;color:var(--mute);margin:0}
+td.empty{padding:18px}
+.ahead{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.line{position:relative;padding:16px 26px 8px}
+.line svg{display:block;width:100%;height:auto;overflow:visible}
+.line text{fill:var(--mute);font-size:12px}
+.line .dot{fill:var(--accent);stroke:var(--card);stroke-width:2}
+.line .ring{fill:var(--card);stroke:var(--accent);stroke-width:2}
+.line a:focus-visible{outline:0}.line a:focus-visible circle,.line a:hover circle{stroke:var(--ink)}
+.key{display:flex;gap:18px;padding:0 26px 14px;flex-wrap:wrap}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:-1px}
+.key i.o{background:none;border:2px solid var(--accent)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:7px 10px;border-radius:7px;max-width:270px;opacity:0;z-index:2}
+.due{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.due li{padding:9px 18px;display:grid;grid-template-columns:58px 92px 1fr;gap:12px;border-top:1px solid var(--line)}
+.due li:first-child{border-top:0}
+.due b{font-variant-numeric:tabular-nums}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stages>div{padding:10px 12px}
+.stages h3{margin:0;font-size:14px;display:flex;justify-content:space-between;font-weight:600}
+.tile{border-top:1px solid var(--line);padding:7px 0 0;margin-top:8px;font-size:13.5px;line-height:1.35}
+.tile b{display:block}
+.stages .none{color:var(--mute);background:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.boards{columns:4 200px;column-gap:28px;padding:14px 18px;margin:0;list-style:none;font-size:14px}
+.boards li{display:flex;justify-content:space-between;gap:10px;break-inside:avoid;padding:2px 0}
+.boards b{font-variant-numeric:tabular-nums;font-weight:600}
+.notes{margin:0;padding:0 18px 14px 36px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+@media (max-width:700px){
+  main{padding:20px 14px 48px}
+  .new li{grid-template-columns:34px 1fr;padding:12px 14px}
+  .new .d{grid-column:2;text-align:left}
+  .line{padding:14px 18px 6px}.key{padding:0 18px 12px}
+  .due li{grid-template-columns:48px 1fr;padding:10px 14px}.due li span:last-child{grid-column:2}
+  select{flex:1}
+  thead{display:none}
+  tbody,tr,td{display:block}
+  tr{padding:10px 14px;border-bottom:1px solid var(--line)}tr:last-child{border-bottom:0}
+  td{padding:2px 0;border:0}
+  td.empty{padding:8px 0}
+  td[data-h]:before{content:attr(data-h) " ";color:var(--mute);font-size:13px}
+  td.main{padding-bottom:4px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>PhD pipeline</h1>
+<p class="sub">As of __DATE__. Refresh with <code>python3 scripts/dashboard.py</code>.</p>
+<div class="stats card" id="stats"></div>
+
+<h2>New since you last looked</h2>
+<p class="sub">Found by the scans and not yet shown by <code>ops.py new</code>. The number is the keyword score, which only decides what is worth reading.</p>
+<div class="card"><ul class="new" id="new"></ul></div>
+
+<h2>Coming up</h2>
+<p class="sub" id="ahead-sub"></p>
+<div class="card ahead"><div class="line" id="line"></div><div class="key small" id="key"></div><ul class="due" id="due"></ul></div>
+
+<h2>Positions worth a look</h2>
+<p class="sub">Fit is the evaluated score from 1 to 5. Without one, positions are ordered by keyword score.</p>
+<div class="bar">
+  <input type="search" id="q" placeholder="Title, institution or keyword" aria-label="Filter positions">
+  <select id="country" aria-label="Country"><option value="">All countries</option></select>
+  <select id="state" aria-label="State"><option value="">Any state</option><option value="evaluated">Evaluated</option><option value="open">Not evaluated yet</option><option value="clear">No gate flags</option></select>
+</div>
+<div class="wrap card"><table id="postings"></table></div>
+
+<h2>Applications</h2>
+<p class="sub" id="apps-sub"></p>
+<div class="stages" id="stages"></div>
+<div class="wrap card"><table id="tracker"></table></div>
+
+<div class="two">
+<section><h2>People</h2><p class="sub">Who you wrote to, and who answered.</p><div class="wrap card"><table id="contacts"></table></div></section>
+<section><h2>Reference letters</h2><p class="sub">Who still owes one.</p><div class="wrap card"><table id="letters"></table></div></section>
+</div>
+
+<h2>Boards</h2>
+<p class="sub" id="boards-sub"></p>
+<div class="card"><ul class="boards" id="boards"></ul><ul class="notes small" id="notes"></ul></div>
+</main>
+<script>
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const days = iso => { const t = Date.parse(iso || ""); return isNaN(t) ? null : Math.round((t - Date.parse(D.today)) / 864e5); };
+const safe = u => /^https?:\/\//i.test(u || "") ? u : "";
+const link = (u, t) => safe(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t);
+const chip = (t, cls = "") => `<span class="chip ${cls}">${esc(t)}</span>`;
+const when = p => { const d = days(p.deadline); if (d === null) return `<span class="small ${p.deadline_note ? "warn" : ""}">${p.deadline_note ? "check the deadline" : "no deadline given"}</span>`;
+  return `<span class="${d < 0 ? "bad" : d <= 10 ? "warn" : ""}">${esc(p.deadline)}</span> <span class="small">${d < 0 ? "closed" : d === 0 ? "today" : d === 1 ? "1 day" : d + " days"}${p.deadline_unclear ? ", check the date" : ""}</span>`; };
+const gated = p => (p.flags || []).some(f => /^gate-|-blocks$/.test(f));
+const flagText = f => f.replace(/^gate-language-(.*)$/, (_, l) => `asks for ${l[0].toUpperCase() + l.slice(1)}`).replace(/^urgent-(\d+)d$/, "closes in $1 days")
+  .replace("msca-mobility-rule-blocks", "MSCA mobility rule blocks you").replace("msca", "MSCA").replace(/^(no-deadline-listed|check-deadline)$/, "").replace("left-board", "no longer on its board").replace("role-unclear", "check that it is a PhD").replace(/-/g, " ");
+const flags = p => (p.flags || []).filter(f => flagText(f)).map(f => chip(flagText(f), /^gate|blocks$|left-board/.test(f) ? "bad" : /^urgent/.test(f) ? "warn" : "")).join("");
+const signals = p => (p.signals || []).filter(s => !/^lang-required|^msca$/.test(s)).map(s => chip(s.replace("lang-plus:", "a plus: ").replace(/-/g, " "))).join("");
+
+// Numbers
+const OPEN = ["discovered", "evaluated", "shortlisted", "contacted", "drafting"], has = (...s) => D.tracker.filter(r => s.includes(r.status)).length;
+const fresh = D.postings.filter(p => p.status === "new").sort((a, b) => gated(a) - gated(b) || b.prefilter - a.prefilter);
+$("stats").innerHTML = [[fresh.length, "new"], [D.postings.length, "worth a look"], [D.postings.filter(p => p.fit).length, "evaluated"], [has(...OPEN), "in preparation"],
+  [has("applied"), "waiting for an answer"], [has("interview"), "interviews"], [has("offer", "accepted"), "offers"]].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("");
+
+// New
+$("new").innerHTML = fresh.slice(0, 12).map(p => `<li><span class="score">${p.prefilter || 0}</span><span class="t">${link(p.url, p.title)}</span><span class="d">${when(p)}</span>
+  <span class="w small">${esc([p.org, p.country].filter(Boolean).join(", "))}${p.why ? "<br>Matched " + esc(p.why) : ""}${flags(p) ? "<br>" + flags(p) : ""}</span></li>`).join("") +
+  (fresh.length > 12 ? `<li><span></span><span class="small">${fresh.length - 12} more in the table below</span></li>` : "") || `<li class="empty" style="display:block">${D.scan ? "Nothing new." : "No scan yet. Run <code>/phd-hunter scan</code> first."}</li>`;
+
+// Timeline: filled = something you are working on, ring = a strong position you do not track yet
+const KIND = {DEADLINE: "Deadline", ACTION: "To do", LETTER: "Letter", "FOLLOW-UP": "Follow up", UNTRACKED: "Not tracked"};
+const drawn = D.due.filter(i => i.days >= 0 && i.days <= D.ahead);
+const span = i => i.days < 0 ? `${-i.days} d ago` : i.days === 0 ? "today" : `${i.days} d`;
+function line() {
+  const box = $("line"), W = Math.max(280, box.clientWidth - (innerWidth <= 700 ? 36 : 52)), x = d => 6 + d / D.ahead * (W - 12), R = 7, stack = [], slots = Math.floor(W / 16);
+  const at = drawn.map(i => { const s = Math.round(i.days / D.ahead * slots); stack[s] = (stack[s] || 0) + 1; return [6 + s / slots * (W - 12), stack[s]]; });
+  const H = Math.max(1, ...stack.filter(Boolean)) * 16 + 6, start = Date.parse(D.today), step = W < 520 ? 14 : 7;
+  let out = `<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/>`;
+  for (let d = 0; d <= D.ahead; d += step) out += `<line x1="${x(d)}" x2="${x(d)}" y1="${H}" y2="${H + 4}" stroke="var(--line)"/><text x="${x(d)}" y="${H + 18}" text-anchor="${d ? "middle" : "start"}">${d ? new Date(start + d * 864e5).toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"}) : "today"}</text>`;
+  drawn.forEach((i, n) => { const [cx, level] = at[n], c = `<circle class="${i.kind === "UNTRACKED" ? "ring" : "dot"}" cx="${cx}" cy="${H - 2 - (level - .5) * 16}" r="${i.kind === "UNTRACKED" ? R - 1 : R}"/>`;
+    out += `<a ${safe(i.url) ? `href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"` : 'href="#due"'} data-n="${n}" aria-label="${esc(`${KIND[i.kind]}, ${span(i)}: ${i.who}, ${i.what}`)}"><rect x="${cx - 8}" y="${H - 2 - level * 16}" width="16" height="16" fill="transparent"/>${c}</a>`; });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H + 24}" role="group" aria-label="Deadlines in the next ${D.ahead} days">${out}</svg><div class="tip"></div>`;
+  const tip = box.querySelector(".tip"), hide = () => tip.style.opacity = 0;
+  box.querySelectorAll("a").forEach(a => { const show = () => { const i = drawn[a.dataset.n], r = a.getBoundingClientRect(), b = box.getBoundingClientRect();
+      tip.textContent = `${KIND[i.kind]}, ${span(i)}: ${i.who}. ${i.what}`; tip.style.left = Math.min(Math.max(4, r.left - b.left - 40), Math.max(4, b.width - tip.offsetWidth - 4)) + "px"; tip.style.top = r.bottom - b.top + 6 + "px"; tip.style.opacity = 1; };
+    a.onmouseenter = a.onfocus = show; a.onmouseleave = a.onblur = hide; });
+}
+if (drawn.length) { line(); addEventListener("resize", line);
+  $("key").innerHTML = "<span><i></i>Deadlines and tasks you are working on</span>" + (drawn.some(i => i.kind === "UNTRACKED") ? '<span><i class="o"></i>Good fit, not tracked yet</span>' : "");
+} else $("line").remove(), $("key").remove();
+$("ahead-sub").textContent = `Deadlines, tasks, letters and follow-ups in the next ${D.ahead} days.`;
+$("due").innerHTML = D.due.map(i => `<li><b class="${i.days <= 7 ? "warn" : ""}">${span(i)}</b><span class="small">${KIND[i.kind]}</span><span>${link(i.url, i.what)} <span class="small">${esc(i.who)}</span></span></li>`).join("") || `<li class="empty" style="display:block">Nothing dated in the next ${D.ahead} days.</li>`;
+
+// Tables: click a heading to sort. On a phone each row becomes a block.
+function table(id, cols, rows, emptyText) {
+  const el = $(id); let sort = null, dir = 1;
+  const draw = () => { const r = sort === null ? rows : [...rows].sort((a, b) => { const x = cols[sort].val(a), y = cols[sort].val(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+    el.innerHTML = rows.length ? "<thead><tr>" + cols.map((c, i) => `<th scope="col" aria-sort="${sort === i ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-i="${i}">${c.h}${sort === i ? (dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("") + "</tr></thead><tbody>" +
+      r.map(x => "<tr>" + cols.map(c => { const v = c.cell(x); return v ? `<td class="${c.cls || ""}" ${c.main ? "" : `data-h="${c.h}"`}>${v}</td>` : `<td class="${c.cls || ""}"></td>`; }).join("") + "</tr>").join("") + "</tbody>" : `<tbody><tr><td class="empty">${emptyText}</td></tr></tbody>`; };
+  el.onclick = e => { const b = e.target.closest("th button"); if (!b) return; const i = +b.dataset.i; dir = sort === i ? -dir : cols[i].high ? -1 : 1; sort = i; draw(); el.querySelector(`button[data-i="${i}"]`).focus(); };
+  draw(); return r => { rows = r; draw(); };
+}
+const base = [...D.postings].sort((a, b) => (b.fit || 0) - (a.fit || 0) || (b.prefilter || 0) - (a.prefilter || 0));
+const redraw = table("postings", [
+  {h: "Fit", high: 1, val: p => +p.fit || 0, cell: p => p.fit ? `<b class="${p.fit >= 3.8 ? "good" : p.fit < 3.5 ? "bad" : ""}">${(+p.fit).toFixed(1)}</b>` : "", cls: "n"},
+  {h: "Keywords", high: 1, val: p => p.prefilter || 0, cell: p => String(p.prefilter || 0), cls: "n"},
+  {h: "Position", main: 1, val: p => p.title.toLowerCase(), cls: "main", cell: p => link(p.url, p.title) + `<div class="small">${esc(p.org)} · ${esc(p.source)} · <code>${esc(p.id)}</code></div>` +
+    (p.why ? `<div class="small">Matched ${esc(p.why)}</div>` : "") + (p.news ? `<div class="small warn">Changed: ${esc(p.news)}</div>` : "") + flags(p) + signals(p) +
+    ([p.salary, p.start && "starts " + p.start, p.places && p.places + " places"].some(Boolean) ? `<div class="small">${[p.salary, p.start && "starts " + p.start, p.places && p.places + " places"].filter(Boolean).map(esc).join(" · ")}</div>` : "") +
+    (p.verdict ? `<div class="small">Verdict: ${esc(p.verdict)}${p.report ? " · " + esc(p.report) : ""}</div>` : "")},
+  {h: "Country", val: p => p.country || "", cell: p => esc(p.country)},
+  {h: "Deadline", val: p => p.deadline || "9999", cell: when, cls: "n"},
+], base, D.postings.length ? "No position matches that filter." : "No positions yet. Run <code>/phd-hunter scan</code>.");
+$("country").innerHTML += [...new Set(D.postings.map(p => p.country).filter(Boolean))].sort().map(c => `<option>${esc(c)}</option>`).join("");
+const apply = () => { const q = $("q").value.toLowerCase(), c = $("country").value, s = $("state").value;
+  redraw(base.filter(p => (!q || [p.title, p.org, p.summary, p.why].join(" ").toLowerCase().includes(q)) && (!c || p.country === c) && (!s || (s === "evaluated" ? p.fit : s === "clear" ? !gated(p) : !p.fit)))); };
+["q", "country", "state"].forEach(id => $(id).addEventListener("input", apply));
+
+// Applications
+const STAGES = [["Shortlist", ["discovered", "evaluated", "shortlisted"]], ["In contact", ["contacted"]], ["Drafting", ["drafting"]], ["Applied", ["applied"]], ["Interview", ["interview"]], ["Offer", ["offer", "accepted"]],
+  ["Closed", ["rejected", "withdrawn", "expired", "skipped"]], ["To confirm", ["unverified"]]];
+$("apps-sub").textContent = D.tracker.length ? "Where each one stands." : "";
+if (D.tracker.length) $("stages").innerHTML = STAGES.filter(([n, s]) => n !== "To confirm" || has(...s)).map(([name, sts]) => { const rs = D.tracker.filter(r => sts.includes(r.status));
+  return `<div class="card ${rs.length ? "" : "none"}"><h3><span>${name}</span><span>${rs.length}</span></h3>` + rs.slice(0, 5).map(r => { const d = days(r.deadline), open = OPEN.includes(r.status) && d !== null && d >= 0;
+    return `<div class="tile"><b>${esc(r.institution)}</b>${esc(r.position.slice(0, 64))}<div class="small">${esc(r.tid)}${r.fit ? ", fit " + esc(r.fit) : ""}${open ? `, <span class="${d <= 7 ? "warn" : ""}">${d} days left</span>` : ""}</div></div>`; }).join("") + (rs.length > 5 ? `<div class="small tile">${rs.length - 5} more</div>` : "") + "</div>"; }).join("");
+else $("stages").remove();
+table("tracker", [
+  {h: "ID", val: r => r.tid, cell: r => esc(r.tid), cls: "n"},
+  {h: "Status", val: r => r.status, cell: r => chip(r.status)},
+  {h: "Fit", high: 1, val: r => +r.fit || 0, cell: r => esc(r.fit), cls: "n"},
+  {h: "Position", main: 1, val: r => r.position.toLowerCase(), cls: "main", cell: r => link(r.url, r.position) + `<div class="small">${esc([r.institution, r.country, r.supervisor].filter(Boolean).join(", "))}</div>`},
+  {h: "Deadline", val: r => r.deadline || "9999", cell: r => OPEN.includes(r.status) ? when(r) : esc(r.deadline), cls: "n"},
+  {h: "Next", val: r => r.next_date || "9999", cell: r => (r.next_action ? esc(r.next_action) + (r.next_date ? ` <span class="small">${esc(r.next_date)}</span>` : "") : "") + (r.notes ? `<div class="small">${esc(r.notes)}</div>` : "")},
+], D.tracker, "No applications yet. <code>/phd-hunter apply</code> starts one.");
+table("contacts", [
+  {h: "Person", main: 1, val: c => c.name, cls: "main", cell: c => esc(c.name) + `<div class="small">${esc([c.role, c.institution].filter(Boolean).join(", "))}</div>`},
+  {h: "Status", val: c => c.status, cell: c => chip(c.status) + ` <span class="small">${esc(c.date)}</span>`},
+  {h: "For", val: c => c.tid, cell: c => esc(c.tid)},
+], D.contacts, "Nobody yet. <code>/phd-hunter outreach</code> finds the right person.");
+table("letters", [
+  {h: "Referee", main: 1, val: l => l.referee, cls: "main", cell: l => esc(l.referee) + (l.notes ? `<div class="small">${esc(l.notes)}</div>` : "")},
+  {h: "Status", val: l => l.status, cell: l => chip(l.status)},
+  {h: "For", val: l => l.tid, cell: l => esc(l.tid)},
+  {h: "Due", val: l => l.due || "9999", cell: l => ["sent", "declined"].includes(l.status) ? esc(l.due) : when({deadline: l.due}), cls: "n"},
+], D.letters, "None recorded.");
+
+// Boards
+$("boards-sub").textContent = D.scan ? `Doctoral positions kept from each board, ${D.stored} in all. Last scan: ${D.scan.date}.` : "No scan yet.";
+if (D.scan) { $("boards").innerHTML = [...new Set([...Object.keys(D.kept), ...Object.keys(D.scan.counts)])].sort((a, b) => (D.kept[b] || 0) - (D.kept[a] || 0)).map(n => `<li><span>${esc(n)}</span>${D.scan.counts[n] === 0 ? '<b class="warn">no answer</b>' : `<b>${D.kept[n] || 0}</b>`}</li>`).join("");
+  $("notes").innerHTML = (D.scan.notes || []).map(n => `<li>${esc(n)}</li>`).join(""); } else $("boards").parentElement.remove();
+if (D.scan && !(D.scan.notes || []).length) $("notes").remove();
+</script>
+</body>
+</html>

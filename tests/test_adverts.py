@@ -1,12 +1,13 @@
 """Reading adverts: what they ask for, what they hide, whether they are still open."""
 import unittest
 
-from helpers import Sandbox, day, make, online
+from helpers import CFG, Sandbox, day, make, online
 
 import advert  # noqa: E402
 import alive  # noqa: E402
 import enrich  # noqa: E402
 import pages  # noqa: E402
+import scan  # noqa: E402
 import store  # noqa: E402
 import web  # noqa: E402
 
@@ -129,6 +130,26 @@ class StillOpen(unittest.TestCase):
         self.assertEqual(alive.judge(self.PAD + "<p>This vacancy has expired.</p>", future)[0], "CLOSED")
         self.assertEqual(alive.judge("<title>Just a moment...</title>", future)[0], "unreadable")
 
+    def test_language_requirements_in_the_language_of_the_advert(self):
+        for text, expected in {
+            "Sehr gute Englischkenntnisse sowie Deutschkenntnisse auf mindestens C-Niveau.": {"German": "required"},
+            "Ausgezeichnete Deutsch- und Englischkenntnisse in Wort und Schrift": {"German": "required"},
+            "Deutschkenntnisse sind von Vorteil.": {"German": "plus"},
+            "Fließend Deutsch oder Englisch in Wort und Schrift": {},
+            "Goda kunskaper i svenska och engelska är ett krav.": {"Swedish": "required"},
+            "Goda färdigheter i engelska och/eller svenska, i tal och skrift, är ett krav.": {},
+            "Mycket goda kunskaper i svenska – i tal och skrift – eller i ett annat skandinaviskt språk.": {"Scandinavian": "required"},
+            "Du förväntas tillägna dig grundläggande kunskaper i svenska under anställningen.": {"Swedish": "plus"},
+            "Goda kunskaper om det svenska rättssystemet, i tal och skrift.": {},
+            "Ansökan ska skrivas på svenska eller engelska.": {},
+            "Kunskaper i finska språket krävs inte.": {"Finnish": "plus"},
+            "Flytende norsk, både muntlig og skriftlig, kreves.": {"Norwegian": "required"},
+            "Je hebt een goede beheersing van het Nederlands.": {"Dutch": "required"},
+            "Une bonne maîtrise du français est requise.": {"French": "required"},
+        }.items():
+            with self.subTest(text=text[:50]):
+                self.assertEqual(advert.native_languages(text), expected)
+
     def test_only_a_plain_statement_counts_as_closed(self):
         for text in ("******Deadline has passed*******", "This vacancy is closed.", "Die Bewerbungsfrist ist abgelaufen."):
             self.assertTrue(advert.closed(text), text)
@@ -137,17 +158,15 @@ class StillOpen(unittest.TestCase):
             self.assertFalse(advert.closed(text), text)
 
     def test_a_closed_advert_leaves_the_list_and_a_past_date_alone_is_flagged(self):
-        shut = make("a", "PhD in linguistics")
-        advert.record(shut, "PhD position. Deadline has passed. The deadline for applications is 2 December 2025.")
-        shut2 = make("b", "PhD in phonology")
-        advert.record(shut2, "PhD position. This vacancy is closed.")
-        past = make("c", "PhD in syntax")
+        said, bare, past = (make(f"PhD in {topic}", deadline="") for topic in ("linguistics", "phonology", "syntax"))
+        advert.record(said, "PhD position. Deadline has passed. The deadline for applications is 2 December 2025.")
+        advert.record(bare, "PhD position. This vacancy is closed.")
         advert.record(past, "PhD position. The deadline for applications is 2 December 2025.")
-        store_ = {p["id"]: p for p in (shut, shut2, past)}
-        for p in store_.values():
-            p.update(status="new", deadline=p.get("deadline", "") if p is shut else "")
-        scan.rescore(store_, CFG)
-        self.assertEqual([p["status"] for p in store_.values()], ["expired", "expired", "new"])
+        stored = {p["id"]: p for p in (said, bare, past)}
+        for p in stored.values():
+            p["status"] = "new"
+        scan.rescore(stored, CFG)
+        self.assertEqual([p["status"] for p in stored.values()], ["expired", "expired", "new"])
         self.assertIn("check-deadline", past["flags"])
 
     def test_start_dates(self):
