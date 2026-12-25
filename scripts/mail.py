@@ -27,8 +27,6 @@ Draft format (what modes/outreach.md writes):
     Dear Professor ...
 """
 import argparse
-import csv
-import datetime as dt
 import email
 import email.policy
 import mailbox
@@ -39,35 +37,35 @@ from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-TRACKER = ROOT / "data" / "tracker.csv"
-CONTACTS = ROOT / "data" / "contacts.csv"
-T_FIELDS = ["tid", "added", "institution", "country", "position", "url", "deadline", "status",
-            "fit", "supervisor", "report", "next_action", "next_date", "notes"]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pages  # noqa: E402
+import store  # noqa: E402
 
-# Order matters: the first kind that matches wins.
+# What an email means. The first kind that matches wins, except that a plain confirmation is
+# never a rejection: "Unfortunately we cannot answer individual questions" and "we will compare
+# you with other candidates" are what receipts say. A rejection needs a sentence that says no.
+NO = r"(?:not|unable to|cannot|can ?not|won.t|no longer)"
 KINDS = [
     ("offer", "offer", r"pleased to offer|we would like to offer you|offer of (?:employment|a position|admission)|you have been selected for the position|"
                        r"happy to inform you that you (?:have been|were) (?:selected|chosen)|formal offer"),
-    ("rejection", "rejected", r"regret to inform|unfortunately|not (?:been )?(?:selected|shortlisted|successful)|will not be (?:proceeding|taking|moving)|"
-                              r"decided (?:not )?to (?:proceed|continue) with (?:other|another)|other candidates?|position has been filled|"
-                              r"we have chosen another|not to (?:invite|pursue)|unable to offer"),
+    ("rejection", "rejected", rf"regret to (?:inform|tell|let you know)|you (?:have|were|are|has)(?: \w+)? not (?:been )?(?:selected|shortlisted|successful|chosen|admitted|among)|"
+                              rf"(?:application|candidacy) (?:has|was|is|could)(?: \w+)? (?:not (?:been |be )?(?:successful|selected|shortlisted|accepted|considered further|taken further)|unsuccessful|rejected|declined)|"
+                              rf"(?:will|can|could|are|do|did) (?:{NO} )(?:be )?(?:proceed\w*|tak\w+ your application|mov\w+ forward|invit\w+ you|consider\w* you|offer\w* you|pursu\w+)|"
+                              r"(?:decided|chosen|chose)(?: \w+)? (?:not to (?:proceed|continue|invite|pursue|move)|to (?:proceed|continue|move (?:on|forward)|go) with (?:another|other|a different))|"
+                              r"(?:chosen|selected|appointed|hired) (?:another|a different|other|someone else)|position has (?:now |already |since )?been filled|unable to offer|"
+                              r"(?:leider|bedauer\w+)[^.]{0,80}(?:absag|nicht (?:ber[uü]cksichtig|ausgew[aä]hl|in die engere))|(?:tyv[aä]rr|dessverre|desv[aæ]rre)[^.]{0,80}(?:inte|ikke)|"
+                              r"helaas[^.]{0,80}(?:niet|afgewezen)|ne (?:pas|pouvons)[^.]{0,60}(?:retenu|donner suite)"),
     ("interview", "interview", r"invite you (?:to|for) (?:an? )?(?:online |digital |video |on-?site |first |second )?(?:interview|conversation|meeting|talk)|"
-                               r"interview (?:will take place|is scheduled|on \w+)|would like to (?:interview|meet|speak with) you|shortlisted|"
+                               r"interview (?:will take place|is scheduled|on \w+)|would like to (?:interview|meet|speak with) you|you (?:have been|are|were) shortlisted|"
                                r"selection (?:interview|day)|schedule (?:an? )?(?:interview|call)"),
     ("documents", None, r"please (?:send|provide|upload|submit) (?:us )?(?:your |the |a )?(?:missing|additional|following)|incomplete application|"
                         r"missing (?:documents?|transcripts?|references?)|could you (?:send|provide)"),
     ("receipt", "applied", r"(?:we have |has been )?(?:successfully )?received your application|thank you for (?:your application|applying)|"
                            r"application (?:has been|was) (?:submitted|registered|received)|confirmation of (?:your )?application|automatic(?:ally generated)? (?:reply|message)"),
 ]
+# Wording that describes what may happen, not what has: it must not count as an answer.
+CONDITIONAL = re.compile(r"\b(?:if|should|in case|when|whether|only (?:the )?(?:shortlisted|selected))\b[^.!?\n]*[.!?\n]", re.I)
 RANK = ["discovered", "evaluated", "shortlisted", "contacted", "drafting", "applied", "interview", "offer", "accepted"]
-
-
-def read_csv(path):
-    if not path.exists():
-        return []
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
 
 
 # ---------- draft ----------
@@ -135,14 +133,13 @@ def body_text(msg):
         return ""
     text = part.get_content()
     if part.get_content_type() == "text/html":
-        text = re.sub(r"<(script|style)\b.*?</\1>", " ", text, flags=re.S)
-        text = re.sub(r"<[^>]+>", " ", text)
+        text = pages.plain(text)
     text = re.split(r"\n(?:On .{10,80} wrote:|-----Original Message-----|From: .+\nSent: )", text)[0]  # drop quoted history
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
 def classify(subject, text):
-    blob = (subject + "\n" + text[:3000]).lower()
+    blob = CONDITIONAL.sub(" ", re.sub(r"(?<=[a-z,])\n(?=[a-z])", " ", (subject + "\n" + text[:3000]).lower()))
     for kind, status, pattern in KINDS:
         m = re.search(pattern, blob)
         if m:
@@ -195,7 +192,7 @@ def match(sender, subject, text, tracker, contacts):
 
 
 def cmd_inbox(a):
-    tracker, contacts = read_csv(TRACKER), read_csv(CONTACTS)
+    tracker, contacts = store.read_csv(store.TRACKER), store.contacts()
     if not tracker:
         sys.exit("The tracker is empty: nothing to match emails against.")
     proposals, unmatched, n = [], [], 0
@@ -206,7 +203,7 @@ def cmd_inbox(a):
         try:
             date = parsedate_to_datetime(msg.get("Date")).date().isoformat()
         except (TypeError, ValueError):
-            date = dt.date.today().isoformat()
+            date = store.today().isoformat()
         kind, status, evidence = classify(subject, text)
         row, why = match(sender, subject, text, tracker, contacts)
         if kind == "other" and row and any(c.get("email", "").lower() == parseaddr(sender)[1].lower() for c in contacts):
@@ -247,14 +244,13 @@ def cmd_inbox(a):
               "or set them one by one with scripts/ops.py set. An offer is recorded as 'offer': accepting is your decision.")
         return
     for p in changes:
-        row = next(r for r in tracker if r["tid"] == p["tid"])
-        row["status"] = p["status"]
-        row["notes"] = (row.get("notes", "") + f" | {p['date']} email: {p['kind']} (\"{p['subject'][:50]}\")").strip(" |")
-    with TRACKER.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=T_FIELDS)
-        w.writeheader()
-        for r in tracker:
-            w.writerow({f: r.get(f, "") for f in T_FIELDS})
+        with store.edit_tracker(p["date"]) as rows:  # dated by the email, so answer times are right
+            row = next((r for r in rows if r["tid"] == p["tid"]), None)
+            if row:
+                row["status"] = p["status"]
+                row["notes"] = (row.get("notes", "") + f" | {p['date']} email: {p['kind']} (\"{p['subject'][:50]}\")").strip(" |")
+                if p["status"] in ("interview", "offer", "rejected") and "polite enquiry" in row.get("next_action", ""):
+                    row["next_action"] = row["next_date"] = ""  # they answered
     print(f"\n{len(changes)} tracker row(s) updated.")
 
 

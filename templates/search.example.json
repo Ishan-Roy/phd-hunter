@@ -14,11 +14,12 @@
     "English",
     "Spanish"
   ],
+  "extra_countries": [],
   "sources": {
     "euraxess": {
       "enabled": true,
       "pages": 8,
-      "note": "All of Europe. Keyword search is not available to scripts, so the newest first-stage-researcher offers per research field are walked and scored locally. Field IDs: reference/euraxess-fields.json",
+      "note": "All of Europe. Keyword search is not available to scripts, so for each research field every offer marked as a PhD position is read, then the newest other first-stage-researcher offers, and all are scored locally. Field IDs: reference/euraxess-fields.json",
       "facets": {
         "Computer science": "job_research_field%3A78",
         "Language sciences": "job_research_field%3A281",
@@ -65,6 +66,20 @@
       "enabled": true,
       "pages": 3,
       "note": "Aalto University"
+    },
+    "inria": {
+      "enabled": true,
+      "pages": 1,
+      "note": "Inria, France"
+    },
+    "ellis": {
+      "enabled": true,
+      "pages": 6,
+      "note": "ELLIS network: machine learning groups across Europe"
+    },
+    "universities": {
+      "enabled": true,
+      "note": "Universities on a shared system, one line each in reference/universities.json: Lund, Uppsala, Stockholm, Karolinska, Umeå, Karlstad, Halmstad, Mid Sweden, EPFL, Vienna, TU Delft, Helsinki, Ghent, VUB Brussels. To switch one off, add for example \"ghent\": {\"enabled\": false}"
     },
     "academicpositions": {
       "enabled": true,

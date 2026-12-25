@@ -1,571 +1,354 @@
 #!/usr/bin/env python3
 """phd-hunter scanner: sweep European academic job boards for PhD positions and prefilter them.
 
-    python3 scripts/scan.py                 # all sources, all queries
-    python3 scripts/scan.py --source euraxess --query "agentic AI"
-    python3 scripts/scan.py --rescore       # reapply config/search.json weights, no network
+    python3 scripts/scan.py                 # all boards, all queries
+    python3 scripts/scan.py --source euraxess --source lund
+    python3 scripts/scan.py --source jobsacuk --query "agentic AI"
+    python3 scripts/scan.py --rescore       # reapply config/search.json, no network
+    python3 scripts/scan.py --boards        # list every board and whether it is on
 
-Standard library only. Pages are fetched with curl, read-only. Results are
-merged into data/postings.json; nothing is ever applied to or sent.
-The prefilter score (0-100) is a keyword heuristic that decides what is worth
-a proper evaluation. It is not the fit score: /evaluate and /rank produce that.
+Standard library only. Pages are fetched with curl, read-only; the parsers are
+in scripts/boards/. Results are merged into data/postings.json; nothing is ever
+applied to or sent. The prefilter score (0-100) is a keyword heuristic that
+decides what is worth a proper evaluation. It is not the fit score: /evaluate
+and /rank produce that.
 """
 import argparse
+import collections
 import concurrent.futures
 import datetime as dt
 import hashlib
-import html
 import json
 import re
-import subprocess
 import sys
-import time
-import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / "config" / "search.json"
-STORE = ROOT / "data" / "postings.json"
-UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
-TODAY = dt.date.today()
-MONTHS = {m: i for i, m in enumerate(
-    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import advert  # noqa: E402
+import matching  # noqa: E402
+import places  # noqa: E402
+import store  # noqa: E402
+import web  # noqa: E402
+from boards import BOARDS, enabled, universities  # noqa: E402
 
-
-# ---------- helpers ----------
-
-def fetch(url, timeout=30, retries=1):
-    """GET a page with curl. Retries once after a pause when the body comes back empty."""
-    for attempt in range(retries + 1):
-        try:
-            out = subprocess.run(
-                ["curl", "-sL", "--compressed", "-m", str(timeout), "-A", UA, url],
-                capture_output=True, timeout=timeout + 5)
-            body = out.stdout.decode("utf-8", "ignore")
-        except Exception as exc:  # network trouble must not kill the whole scan
-            print(f"  ! fetch failed: {url[:80]} ({exc})", file=sys.stderr)
-            body = ""
-        if len(body) > 2000 or attempt == retries:
-            time.sleep(0.4)  # stay polite between requests
-            return body
-        time.sleep(3)
-    return ""
-
-
-def text(fragment):
-    fragment = re.sub(r"<(script|style|svg)\b.*?</\1>", " ", fragment or "", flags=re.S)
-    fragment = re.sub(r"<[^>]+>", " ", fragment)
-    return re.sub(r"\s+", " ", html.unescape(fragment)).strip()
-
-
-def parse_date(raw):
-    """Best-effort date parser for the formats the boards use. Returns ISO or ''."""
-    if not raw:
-        return ""
-    raw = raw.strip()
-    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", raw)
-    if m:
-        return m.group(0)
-    m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", raw)
-    if m:
-        return f"{int(m.group(3)):04d}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
-    m = re.search(r"(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s*[’']?(\d{2,4})?", raw)
-    if m and m.group(2).lower() in MONTHS:
-        day, month = int(m.group(1)), MONTHS[m.group(2).lower()]
-        if m.group(3):
-            year = int(m.group(3))
-            year += 2000 if year < 100 else 0
-        else:  # no year given: assume the next occurrence of that date
-            year = TODAY.year
-            if dt.date(year, month, min(day, 28)) < TODAY - dt.timedelta(days=60):
-                year += 1
-        try:
-            return dt.date(year, month, day).isoformat()
-        except ValueError:
-            return ""
-    return ""
-
-
-def make_id(source, url):
-    return f"{source}-{hashlib.sha1(url.encode()).hexdigest()[:8]}"
-
-
-def posting(source, url, title, org="", country="", city="", deadline="", posted="",
-            summary="", field="", funding=""):
-    return {
-        "id": make_id(source, url), "source": source, "url": url,
-        "title": title.strip(), "org": org.strip(), "country": country.strip(),
-        "city": city.strip(), "deadline": deadline, "posted": posted,
-        "summary": summary.strip()[:600], "field": field.strip(), "funding": funding.strip(),
-    }
-
-
-# ---------- sources ----------
-
-_euraxess_cache = None
-
-
-def src_euraxess(query, pages, facets=None):
-    """EURAXESS ignores keywords on GET, so walk the newest R1 offers per research-field facet."""
-    global _euraxess_cache
-    if query != "__all__":
-        return []
-    if _euraxess_cache is not None:
-        return _euraxess_cache
-    out = []
-    for label, facet in (facets or {"Computer science": "job_research_field%3A78"}).items():
-        for page in range(pages):
-            url = ("https://euraxess.ec.europa.eu/jobs/search?f%5B0%5D=job_research_profile%3A447"
-                   f"&f%5B1%5D={facet}&page={page}")
-            cards = fetch(url).split('id="job-teaser-content"')[1:]
-            for card in cards:
-                m = re.search(r'href="(/jobs/\d+)"[^>]*>(.*?)</a>', card, flags=re.S)
-                if not m:
-                    continue
-                labels = [text(x) for x in re.findall(r'<span\s+class="ecl-label[^"]*"[^>]*>(.*?)</span>', card, flags=re.S)]
-                country = next((l for l in labels if l and l.upper() != "JOB"), "")
-                org = re.search(r'primary-meta-item">\s*(?:<a[^>]*>)?(.*?)(?:</a>)?\s*</li>', card, flags=re.S)
-                posted = re.search(r"Posted on:\s*([^<]+)", card)
-                deadline = re.search(r'id-Application-Deadline.*?<time datetime="([^"]+)"', card, flags=re.S)
-                field = re.search(r'id-Research-Field.*?ecl-u-flex-column">(.*?)<div class="id-', card, flags=re.S)
-                funding = re.search(r'id-Funding-Programme.*?ecl-u-flex-column">(.*?)</div>', card, flags=re.S)
-                summary = re.search(r'ecl-content-block__description">(.*?)</div>', card, flags=re.S)
-                out.append(posting(
-                    "euraxess", "https://euraxess.ec.europa.eu" + m.group(1), text(m.group(2)),
-                    org=text(org.group(1)) if org else "", country=country,
-                    deadline=parse_date(deadline.group(1)) if deadline else "",
-                    posted=parse_date(posted.group(1)) if posted else "",
-                    summary=text(summary.group(1)) if summary else "",
-                    field=text(field.group(1)) if field else "",
-                    funding=text(funding.group(1)) if funding else ""))
-            if len(cards) < 10:
-                break
-    _euraxess_cache = out
-    return out
-
-
-def src_academictransfer(query, pages):
-    out = []
-    for page in range(1, pages + 1):
-        url = f"https://www.academictransfer.com/en/jobs/?q={urllib.parse.quote_plus('phd ' + query)}&page={page}"
-        cards = re.findall(r"<article\b.*?</article>", fetch(url), flags=re.S)
-        for card in cards:
-            m = re.search(r'href="(/en/jobs/\d+/[^"]+)"', card)
-            title = re.search(r"<h3[^>]*>(.*?)</h3>", card, flags=re.S)
-            if not (m and title):
-                continue
-            summary = re.search(r"<p[^>]*>(.*?)</p>", card, flags=re.S)
-            flat = text(card)
-            deadline = re.search(r"Deadline\s+(\d{1,2}\s+\w{3}\s*[’']\d{2})", flat)
-            published = re.search(r"Published\s+(\d{1,2}\s+\w{3}\s*[’']\d{2})", flat)
-            tail = flat.split(published.group(1))[-1].strip() if published else ""
-            # tail looks like "Eindhoven Eindhoven University of Technology (TU/e)"
-            pieces = [text(x) for x in re.findall(r">([^<>]{2,})<", card.split("Published")[-1])] if "Published" in card else []
-            pieces = [p for p in pieces if p and not re.match(r"^\d{1,2}\s+\w{3}", p) and len(p) < 120]
-            city = pieces[0] if len(pieces) > 1 else ""
-            org = pieces[-1] if pieces else tail
-            out.append(posting(
-                "academictransfer", "https://www.academictransfer.com" + m.group(1), text(title.group(1)),
-                org=org, country="Netherlands", city=city,
-                deadline=parse_date(deadline.group(1)) if deadline else "",
-                posted=parse_date(published.group(1)) if published else "",
-                summary=text(summary.group(1)) if summary else ""))
-        if len(cards) < 10:
-            break
-    return out
-
-
-def src_jobsacuk(query, pages):
-    out = []
-    for page in range(pages):
-        url = (f"https://www.jobs.ac.uk/search/?keywords={urllib.parse.quote_plus(query)}"
-               f"&jobTypeFacet%5B%5D=phds&startIndex={page * 25 + 1}&pageSize=25")
-        cards = fetch(url).split('class="j-search-result__result')[1:]
-        for card in cards:
-            m = re.search(r'<a href="(/job/[^"]+)"[^>]*>(.*?)</a>', card, flags=re.S)
-            if not m:
-                continue
-            org = re.search(r'j-search-result__employer">(.*?)</div>', card, flags=re.S)
-            dept = re.search(r'j-search-result__department">(.*?)</div>', card, flags=re.S)
-            loc = re.search(r"Location:\s*([^<]+)", card)
-            closes = re.search(r"Closes</span>\s*<span[^>]*>(.*?)</span>", card, flags=re.S)
-            placed = re.search(r"Date Placed:\s*</strong>\s*([^<]+)", card)
-            info = re.search(r'j-search-result__info">(.*?)</div>', card, flags=re.S)
-            out.append(posting(
-                "jobsacuk", "https://www.jobs.ac.uk" + m.group(1), text(m.group(2)),
-                org=text(org.group(1)) if org else "", country="United Kingdom",
-                city=text(loc.group(1)) if loc else "",
-                deadline=parse_date(text(closes.group(1))) if closes else "",
-                posted=parse_date(placed.group(1)) if placed else "",
-                summary=text(info.group(1)) if info else "",
-                field=text(dept.group(1)) if dept else ""))
-        if len(cards) < 25:
-            break
-    return out
-
-
-_jobbnorge_cache = None
-
-
-def src_jobbnorge(query, pages):
-    """The public API ignores free-text search, so pull the feed once and filter locally."""
-    global _jobbnorge_cache
-    if _jobbnorge_cache is None:
-        _jobbnorge_cache, seen = [], set()
-        for page in range(1, pages + 1):
-            try:
-                jobs = json.loads(fetch(f"https://publicapi.jobbnorge.no/v3/Jobs?page={page}") or "{}").get("jobs", [])
-            except json.JSONDecodeError:
-                jobs = []
-            fresh = [j for j in jobs if j.get("id") not in seen]
-            if not fresh:
-                break
-            for j in fresh:
-                seen.add(j["id"])
-                blob = f"{j.get('title', '')} {(j.get('jobType') or {}).get('name', '')}".lower()
-                if not re.search(r"phd|ph\.d|stipendiat|doctoral|doktorgrad", blob):
-                    continue
-                loc = (j.get("locations") or [{}])[0]
-                _jobbnorge_cache.append(posting(
-                    "jobbnorge", j.get("link", ""), j.get("title", ""),
-                    org=j.get("employer", ""), country="Norway", city=loc.get("area") or "",
-                    deadline=parse_date(j.get("deadline", "")), posted=parse_date(j.get("publicationDate", "")),
-                    summary=j.get("summary") or "", field=j.get("department") or ""))
-    return _jobbnorge_cache if query == "__all__" else []
-
-
-def src_academics(query, pages):
-    out = []
-    for page in range(1, pages + 1):
-        url = f"https://www.academics.com/jobs?q={urllib.parse.quote_plus('phd ' + query)}&page={page}"
-        cards = re.findall(r'<li id="job-teaser-\d+-container">.*?</li>', fetch(url), flags=re.S)
-        for card in cards:
-            m = re.search(r'href="(/jobs/[^"]+)"\s+title="([^"]+)"', card)
-            if not m:
-                continue
-            org = re.search(r'alt="([^"]+?) - Logo"', card)
-            flat = text(card)
-            country = next((c for c in ("Germany", "Austria", "Switzerland", "Deutschland", "Österreich", "Schweiz")
-                            if c in flat), "Germany")
-            country = {"Deutschland": "Germany", "Österreich": "Austria", "Schweiz": "Switzerland"}.get(country, country)
-            out.append(posting(
-                "academics", "https://www.academics.com" + m.group(1), html.unescape(m.group(2)),
-                org=html.unescape(org.group(1)) if org else "", country=country, summary=flat[:400]))
-        if len(cards) < 10:
-            break
-    return out
-
-DOCTORAL = re.compile(r"phd|ph\.d|doctoral|doctorate|doktorand|promotionsstelle|promovier|dissertation", re.I)
-_feed_cache = {}
-
-
-def _feed(name, build):
-    """University portals list every vacancy on a page or two: fetch once, keep doctoral posts."""
-    if name not in _feed_cache:
-        _feed_cache[name] = [p for p in build() if DOCTORAL.search(p["title"] + " " + p["summary"])
-                             and not re.search(r"post-?doc", p["title"], re.I)]
-    return _feed_cache[name]
-
-
-def src_ethz(query, pages):
-    def build():
-        out = []
-        for item in fetch("https://jobs.ethz.ch/site/index").split('class="job-ad__item__wrapper"')[1:]:
-            m = re.search(r'href="(/job/view/[^"]+)"', item)
-            title = re.search(r'job-ad__item__title">(.*?)</h3>', item, flags=re.S)
-            if not (m and title):
-                continue
-            details = re.search(r'job-ad__item__details">(.*?)</div>', item, flags=re.S)
-            company = re.search(r'job-ad__item__company">(.*?)</div>', item, flags=re.S)
-            details, company = text(details.group(1)) if details else "", text(company.group(1)) if company else ""
-            city = details.split(",")[1].strip() if details.count(",") else ""
-            out.append(posting("ethz", "https://jobs.ethz.ch" + m.group(1), text(title.group(1)), org="ETH Zürich",
-                               country="Switzerland", city=city, posted=parse_date(company),
-                               field=company.split("|")[-1].strip(), summary=details))
-        return out
-    return _feed("ethz", build) if query == "__all__" else []
-
-
-def src_kth(query, pages):
-    def build():
-        out = []
-        for row in re.findall(r"<tr>\s*<td class=\"job-title\".*?</tr>", fetch("https://www.kth.se/lediga-jobb?l=en"), flags=re.S):
-            m = re.search(r'<a href="(/lediga-jobb/\d+[^"]*)">(.*?)</a>', row, flags=re.S)
-            if not m:
-                continue
-            cells = [text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S)]
-            out.append(posting("kth", "https://www.kth.se" + html.unescape(m.group(1)), text(m.group(2)),
-                               org="KTH Royal Institute of Technology", country="Sweden",
-                               city=cells[1] if len(cells) > 1 else "", field=cells[2] if len(cells) > 2 else "",
-                               deadline=parse_date(cells[-1]) if cells else ""))
-        return out
-    return _feed("kth", build) if query == "__all__" else []
-
-
-def src_tum(query, pages):
-    def build():
-        out, base = [], "https://portal.mytum.de/jobs/wissenschaftler/"
-        for date, href, title, blurb in re.findall(
-                r"<h5>([\d.]+)</h5>\s*<h6>\s*<a href=\"(NewsArticle_[^\"]+)\">(.*?)</a>\s*</h6>(.*?)<a href=\"NewsArticle_",
-                fetch(base), flags=re.S):
-            out.append(posting("tum", base + href, text(title), org="Technical University of Munich", country="Germany",
-                               city="Munich", posted=parse_date(date), summary=text(blurb)))
-        return out
-    return _feed("tum", build) if query == "__all__" else []
-
-
-def src_aalto(query, pages):
-    def build():
-        out = []
-        for page in range(pages):
-            items = fetch(f"https://www.aalto.fi/en/open-positions?page={page}").split('class="aalto-listing__item-title"')[1:]
-            for item in items:
-                m = re.search(r'href="(/en/open-positions/[^"]+)">(.*?)</a>', item, flags=re.S)
-                closes = re.search(r'Closes on:\s*<time datetime="([^"]+)"', item)
-                if m:
-                    out.append(posting("aalto", "https://www.aalto.fi" + m.group(1), text(m.group(2)), org="Aalto University",
-                                       country="Finland", city="Espoo", deadline=parse_date(closes.group(1)) if closes else ""))
-            if len(items) < 10:
-                break
-        return out
-    return _feed("aalto", build) if query == "__all__" else []
-
-
-
-SOURCES = {
-    "euraxess": src_euraxess,
-    "academictransfer": src_academictransfer,
-    "jobsacuk": src_jobsacuk,
-    "jobbnorge": src_jobbnorge,
-    "academics": src_academics,
-    "ethz": src_ethz,
-    "kth": src_kth,
-    "tum": src_tum,
-    "aalto": src_aalto,
-}
-# Sources that are walked once as a whole feed instead of once per query.
-FEEDS = {"jobbnorge", "euraxess", "ethz", "kth", "tum", "aalto"}
+Result = collections.namedtuple("Result", "posts listed failed errors complete")
+# Boards that are read in a browser and imported (scripts/import_postings.py): doctoral posts only.
+IMPORTED = {"academicpositions"}
+PER_TIER = 4  # keywords that count per tier: a long advert is not a better one
 
 
 # ---------- scoring ----------
 
 def prefilter(p, cfg):
-    """Keyword score 0-100 plus flags. Cheap triage only."""
-    title = p["title"].lower()
-    blob = " ".join([p["title"], p["summary"], p["field"]]).lower()
-    advert = p.get("ad_digest", "").lower()  # full advert text, read by scripts/enrich.py
-    flags, hits = [], []
+    """Keyword score 0-100, flags, and the reasons. Cheap triage only."""
+    title = places.fold(p["title"])
+    blob = places.fold(" ".join([p["title"], p.get("summary", ""), p.get("field", "")]))
+    digest = places.fold(p.get("ad_digest", ""))  # advert text, read by scripts/enrich.py
+    flags = []
 
-    is_role = any(re.search(rx, title, flags=re.I) for rx in cfg["role_include"])
-    if p["source"] in ("jobsacuk", "jobbnorge", "ethz", "kth", "tum", "aalto", "academicpositions"):
-        is_role = True  # these feeds are already limited to doctoral-level offers
-    if any(re.search(rx, title, flags=re.I) for rx in cfg["role_exclude"]) and not re.search(r"phd|doctoral", title):
+    doctoral = matching.is_doctoral(p["title"])
+    excluded = matching.POSTDOC.search(p["title"]) or any(re.search(rx, p["title"], flags=re.I) for rx in cfg.get("role_exclude", []))
+    board = BOARDS.get(p["source"])
+    known = doctoral or p.get("doctoral") == "yes" or p["source"] in IMPORTED or bool(board and board.doctoral)
+    if (excluded and not doctoral) or p.get("doctoral") == "no":
         flags.append("not-phd-role")
-    elif not is_role:
+    elif not known and not any(re.search(rx, p["title"], flags=re.I) for rx in cfg.get("role_include", [])):
         flags.append("role-unclear")
+    if places.outside(p.get("country"), cfg.get("extra_countries")):
+        flags.append("outside-region")
 
-    score = 0
+    score, hits, why = 0, [], []
     for tier, spec in cfg["weights"].items():
-        seen = 0
+        found = []
         for term in spec["terms"]:
-            if term in blob:
-                bonus = spec["points"] * (1.5 if term in title and spec["points"] > 0 else 1)
-            elif term in advert:
-                bonus = spec["points"] * 0.5  # found only in the body: counts half
-            else:
-                continue
-            seen += 1
-            if seen <= 4:  # diminishing returns per tier
-                score += bonus
-                hits.append(term.strip())
-    score += cfg["country_bonus"].get(p["country"], 0)
+            name, points = term.strip(), 1.5 if spec["points"] > 0 else 1
+            for text, where, weight in ((title, "title", points), (blob, "", 1), (digest, "advert", 0.5)):  # only in the body: half
+                form = text and matching.find(term, text)
+                if form:
+                    foreign = f"as {form.rstrip('*')}" if form != name else ""
+                    found.append((weight, name, ", ".join(filter(None, (where, foreign)))))
+                    break
+        found = sorted(found, key=lambda f: -f[0])[:PER_TIER]
+        score += sum(f[0] for f in found) * spec["points"]
+        hits += [f[1] for f in found]
+        if found:
+            why.append(f"{tier}: " + ", ".join(t + (f" ({where})" if where else "") for _, t, where in found))
+    bonus = {places.country(c): v for c, v in cfg.get("country_bonus", {}).items()}.get(places.country(p.get("country")), 0)
+    if bonus:
+        score += bonus
+        why.append(f"{p['country']} {bonus:+d}")
 
-    funding = p.get("funding", "")
-    if re.search(r"MSCA|Marie", funding + " " + blob, flags=re.I):
+    signals = p.get("signals", [])
+    if "msca" in signals or re.search(r"msca|marie (?:sk|curie)", places.fold(p.get("funding", "")) + " " + blob):
         flags.append("msca")
-        if p["country"] in cfg.get("msca_blocked_countries", []):
+        if places.country(p.get("country")) in {places.country(c) for c in cfg.get("msca_blocked_countries", [])}:
             flags.append("msca-mobility-rule-blocks")
             score -= 40
 
-    if p["deadline"]:
-        days = (dt.date.fromisoformat(p["deadline"]) - TODAY).days
-        if days < 0:
-            flags.append("expired")
-        elif days <= cfg.get("urgent_days", 10):
-            flags.append(f"urgent-{days}d")
-    else:
+    days = store.days_left(p.get("deadline"))
+    if days is None:
         flags.append("no-deadline-listed")
+    elif days < 0:
+        flags.append("expired")
+    elif days <= cfg.get("urgent_days", 10):
+        flags.append(f"urgent-{days}d")
+    if p.get("left_board"):
+        flags.append("left-board")
+    if p.get("repost_of"):
+        flags.append("repost")
+    if any(m["to"] > m["from"] for m in p.get("deadline_moves", [])):
+        flags.append("deadline-extended")
 
     # Signals read from the full advert by scripts/enrich.py
-    signals = p.get("signals", [])
-    spoken = {l.lower() for l in cfg.get("candidate_languages", ["English"])}
+    spoken = {lang.lower() for lang in cfg.get("candidate_languages", ["English"])}
     if spoken & {"swedish", "norwegian", "danish"}:
         spoken.add("scandinavian")
     for sig in signals:
         if sig.startswith("lang-required:"):
             lang = sig.split(":")[1].lower()
-            if lang in spoken:
-                continue  # the candidate works in this language: not a gate
-            flags.append("gate-language-" + lang)
-            score -= 30
+            if lang not in spoken:  # otherwise the candidate works in it: not a gate
+                flags.append("gate-language-" + lang)
+                score -= 15  # a pattern saw this, not a person: lower it, never hide it
         elif sig == "maybe-self-funded":
             flags.append("check-funding")
             score -= 10
-    if "msca" in signals and "msca" not in flags:
-        flags.append("msca")
-        if p["country"] in cfg.get("msca_blocked_countries", []):
-            flags.append("msca-mobility-rule-blocks")
-            score -= 40
 
-    if "not-phd-role" in flags:
+    if "not-phd-role" in flags or "outside-region" in flags:
         score = min(score, 5)
-    p["prefilter"] = max(0, min(100, round(score)))
-    p["flags"] = flags
-    p["hits"] = hits[:10]
+    p["prefilter"], p["flags"] = max(0, min(100, round(score))), flags
+    p["hits"], p["why"] = hits[:12], "; ".join(why)
     return p
 
 
-def dedup_key(p):
-    """Same advert on two boards -> same key. Boards label the employer differently
-    ("X University via Board"), so a specific title is compared on its own; a short,
-    generic one ("PhD position") also needs the same country and deadline."""
-    key = re.sub(r"[^a-z0-9]+", "", p["title"].lower())[:90]
-    if len(key) < 40:
-        key += "|" + p.get("country", "").lower() + "|" + p.get("deadline", "")
-    return key
+def rescore(postings, cfg):
+    for p in postings.values():
+        prefilter(p, cfg)
+        gone = "expired" in p["flags"] or (p.get("left_board") and not p.get("deadline"))
+        if gone and p.get("status") in ("new", "seen"):
+            p["status"] = "expired"
+
+
+# ---------- merging ----------
+
+def absorb(postings, found, cfg):
+    """Merge fresh results into the store. Returns (new ids, [(id, changes)], left out per country)."""
+    today, index = store.today().isoformat(), matching.Index(postings)
+    new, changed, outside = [], [], collections.Counter()
+    for p in found:
+        text = p.pop("advert", "")
+        old, how = index.find(p)
+        if how == "same":
+            changes = matching.merge(old, p, today)
+            index.add(old)
+            if changes:
+                old["news"] = "; ".join(changes)  # shown once by `ops.py new`
+                changed.append((old["id"], changes))
+            continue
+        if text:
+            advert.record(p, text, when="feed")
+        prefilter(p, cfg)
+        if "outside-region" in p["flags"]:
+            outside[p["country"]] += 1
+            continue
+        if "not-phd-role" in p["flags"] or "expired" in p["flags"]:
+            continue  # never worth keeping: postdocs, chairs, closed calls
+        if how == "repost":
+            p["repost_of"] = old["id"]
+        if text:
+            store.write_atomic(store.ADS / f"{p['id']}.txt", f"URL: {p['url']}\n---\n{text}")
+        p.update(first_seen=today, last_seen=today, status="new")
+        postings[p["id"]] = p
+        index.add(p)
+        new.append(p["id"])
+    return new, changed, outside
+
+
+def mark_gone(postings, results):
+    """A posting that a complete, healthy list no longer shows was filled, closed or withdrawn."""
+    today, gone = store.today().isoformat(), []
+    for name, r in results.items():
+        if not r.complete:
+            continue
+        online = {p["id"] for p in r.posts}
+        for p in postings.values():
+            if p["source"] == name and p["id"] not in online and not p.get("left_board"):
+                p["left_board"] = today
+                p["news"] = "no longer on its board"
+                gone.append(p["id"])
+    return gone
+
+
+def prune(postings, keep_days=30):
+    """Drop what will never be looked at again, so the store stays small and fast:
+    untouched postings that are not doctoral roles, lie outside the region, or closed
+    a month ago. Anything scored, tracked or dismissed is kept as history."""
+    cutoff = (store.today() - dt.timedelta(days=keep_days)).isoformat()
+    stale = [pid for pid, p in postings.items()
+             if p.get("status") in ("new", "seen", "expired") and not p.get("fit")
+             and (("not-phd-role" in p.get("flags", []) and p.get("doctoral") != "no")  # read and turned down: kept, or it returns as new
+                  or "outside-region" in p.get("flags", [])
+                  or (p.get("deadline") or p.get("left_board") or "9999") < cutoff)]
+    for pid in stale:
+        del postings[pid]
+    return len(stale)
+
+
+# ---------- fetching ----------
+
+def run_board(name, spec, queries):
+    """Everything one board returns. Never raises: a broken parser must not stop the other boards."""
+    board, posts, seen, errors = BOARDS[name], [], set(), []
+    web.failures(reset=True)
+    listed, truncated = 0, False
+    for q in ["__all__"] if board.feed else queries:
+        try:
+            got = board.search(q, spec.get("pages", 1), spec)
+        except Exception as exc:
+            errors.append(f"{type(exc).__name__}: {exc}")
+            continue
+        listed, truncated = listed + max(getattr(got, "listed", 0), len(got)), truncated or getattr(got, "truncated", True)
+        for p in got:
+            if p["id"] not in seen:
+                seen.add(p["id"])
+                p["query"] = q
+                posts.append(p)
+    failed = [status for _, status in web.failures()]
+    return Result(posts, listed, failed, errors, board.feed and listed > 0 and not (truncated or failed or errors))
+
+
+def setup_of(spec):
+    """A short mark of a board's settings, to notice when they changed since the last scan."""
+    return hashlib.sha1(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:8]
+
+
+def last_read(name, spec, log):
+    """The day this board was last read without trouble and with the same settings, or ''."""
+    for e in reversed(log):
+        if e.get("counts", {}).get(name) and name not in e.get("failed", {}) and e.get("setup", {}).get(name) == setup_of(spec):
+            return e["date"]
+    return ""
+
+
+def board_spec(name, cfg, log):
+    """What a parser gets to know: its own settings, extra countries, and from when on to read."""
+    spec = cfg.get("sources", {}).get(name, {})
+    last = last_read(name, spec, log)
+    since = (dt.date.fromisoformat(last) - dt.timedelta(days=2)).isoformat() if last else ""
+    return {"extra_countries": cfg.get("extra_countries", []), "since": since, **spec}
+
+
+def collect(names, queries, cfg, log=()):
+    """Read every board, side by side. Requests to one site stay sequential and paced."""
+    results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, len(names) or 1)) as pool:
+        jobs = {pool.submit(run_board, n, board_spec(n, cfg, log), queries): n for n in names}
+        for job in concurrent.futures.as_completed(jobs):
+            name, r = jobs[job], job.result()
+            results[name] = r
+            print(f"{name:18s} {len(r.posts):4d} positions" + (f" of {r.listed} listed" if r.listed > len(r.posts) else ""), file=sys.stderr)
+    return results
+
+
+def health(results, log):
+    """What looks wrong, in words: a site that is down is not a parser that broke."""
+    notes = []
+    for name in sorted(results):
+        r = results[name]
+        last = next((e["counts"][name] for e in reversed(log) if e.get("counts", {}).get(name)), 0)
+        when = next((e["date"] for e in reversed(log) if e.get("counts", {}).get(name)), "")
+        codes = ", ".join(sorted({f"HTTP {c}" if c else "no answer" for c in r.failed}))
+        if r.errors:
+            notes.append(f"{name}: the parser stopped with an error ({r.errors[0][:120]}). See scripts/boards/.")
+        elif r.failed and not r.listed:
+            notes.append(f"{name}: the site did not answer ({codes}). Try again later.")
+        elif r.failed:
+            notes.append(f"{name}: {len(r.failed)} page(s) did not load ({codes}), so results are incomplete.")
+        elif not r.listed:
+            notes.append(f"{name}: nothing found" + (f", but {last} on {when}. The page layout probably changed: see scripts/boards/." if last else "."))
+        elif last >= 20 and r.listed < last * 0.3 and r.complete:
+            notes.append(f"{name}: only {r.listed} listed, {last} on {when}. The page layout may have changed.")
+    return notes
 
 
 # ---------- main ----------
 
-def health_check(counts):
-    """Warn when a board that used to return results returns none: its page layout probably changed."""
-    log_path = ROOT / "data" / "scan_log.json"
-    log = json.loads(log_path.read_text()) if log_path.exists() else []
-    previous = log[-1]["counts"] if log else {}
-    for name, n in counts.items():
-        if n == 0:
-            was = previous.get(name)
-            note = f"returned {was} last time; its parser in scripts/scan.py likely needs fixing" if was else "returned nothing"
-            print(f"  ! WARNING {name}: 0 results ({note})", file=sys.stderr)
-    log.append({"date": TODAY.isoformat(), "counts": counts})
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path.write_text(json.dumps(log[-60:], indent=1))
+def show(p):
+    flags = " ".join(f"[{f}]" for f in p["flags"])
+    print(f"{p['prefilter']:3d}  {p['id']}  {p['title'][:78]}")
+    print(f"     {p['org'][:50]} | {p['country']} | deadline {p['deadline'] or '?'} {flags}")
+    if p.get("why"):
+        print(f"     why: {p['why'][:150]}")
+    print(f"     {p['url']}")
 
 
-def prune(store, keep_days=30):
-    """Drop what will never be looked at again, so the store stays small and fast:
-    untouched postings that are not doctoral roles, or whose deadline passed a month ago.
-    Anything scored, tracked or dismissed is kept as history."""
-    cutoff = (TODAY - dt.timedelta(days=keep_days)).isoformat()
-    gone = [pid for pid, p in store.items()
-            if p.get("status") in ("new", "seen", "expired") and not p.get("fit")
-            and ("not-phd-role" in p.get("flags", []) or (p.get("deadline") and p["deadline"] < cutoff))]
-    for pid in gone:
-        del store[pid]
-    return len(gone)
-
-
-def load_config():
-    """Read config/search.json, or stop with a plain instruction when it is not set up yet."""
-    if not CONFIG.exists():
-        sys.exit("config/search.json is missing. Run /phd-hunter setup, or copy "
-                 "templates/search.example.json to config/search.json and edit it.")
-    try:
-        return json.loads(CONFIG.read_text())
-    except json.JSONDecodeError as exc:
-        sys.exit(f"config/search.json is not valid JSON ({exc}). Fix it or copy templates/search.example.json again.")
-
-
-def load_store():
-    if STORE.exists():
-        return json.loads(STORE.read_text())
-    return {}
+def choose(args, sources):
+    if not args.source:
+        return [n for n in BOARDS if enabled(n, sources)]
+    names = []
+    for n in args.source:
+        names += list(universities()) if n == "universities" else [n]
+    unknown = [n for n in names if n not in BOARDS]
+    if unknown:
+        sys.exit(f"Unknown board: {', '.join(unknown)}. Available: universities (all of them), {', '.join(BOARDS)}")
+    return list(dict.fromkeys(names))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--source", action="append", help="limit to a source (repeatable)")
+    ap.add_argument("--source", action="append", help="limit to a board (repeatable); 'universities' means all university portals")
     ap.add_argument("--query", action="append", help="override the config queries (repeatable)")
+    ap.add_argument("--full", action="store_true", help="read EURAXESS from the start again instead of from the last scan on")
     ap.add_argument("--rescore", action="store_true", help="rescore stored postings, no network")
+    ap.add_argument("--boards", action="store_true", help="list the boards and stop")
     ap.add_argument("--top", type=int, default=25, help="how many new postings to print")
     args = ap.parse_args()
 
-    cfg = load_config()
-    store = load_store()
-    found = []
+    cfg = store.load_config()
+    sources = cfg.get("sources", {})
+    if args.boards:
+        for n, b in BOARDS.items():
+            print(f"{'on ' if enabled(n, sources) else 'off'}  {n:18s} {'feed' if b.feed else 'search'}  {b.home}")
+        return
 
-    counts = {}
-    if not args.rescore:
-        queries = args.query or cfg["queries"]
+    # All network work happens first; the store is opened only to merge.
+    log = store.read_json(store.SCAN_LOG, [])
+    results = {} if args.rescore else collect(choose(args, sources), args.query or cfg.get("queries", []), cfg, [] if args.full else log)
+    with store.edit_postings() as postings:
+        new, changed, outside = absorb(postings, [p for r in results.values() for p in r.posts], cfg)
+        gone = mark_gone(postings, results)
+        rescore(postings, cfg)
+        removed = prune(postings)
+        if results and not args.query:
+            notes = health(results, log)
+            log.append({"date": store.today().isoformat(), "counts": {n: r.listed for n, r in results.items()},
+                        "failed": {n: r.failed for n, r in results.items() if r.failed}, "notes": notes,
+                        "setup": {n: setup_of(sources.get(n, {})) for n in results}})
+            store.write_atomic(store.SCAN_LOG, json.dumps(log[-60:], indent=1))
+        else:
+            notes = health(results, [])
 
-        def run_source(name):
-            spec = cfg["sources"].get(name, {})
-            got_all = []
-            for q in (["__all__"] if name in FEEDS else queries):
-                try:
-                    extra = {"facets": spec["facets"]} if name == "euraxess" and spec.get("facets") else {}
-                    got = SOURCES[name](q, spec.get("pages", 1), **extra)
-                except Exception as exc:  # a broken parser must not stop other sources
-                    print(f"  ! {name} / {q}: {exc}", file=sys.stderr)
-                    got = []
-                for p in got:
-                    p["query"] = q
-                got_all.extend(got)
-            return name, got_all
-
-        wanted = [n for n in SOURCES
-                  if (n in args.source if args.source else cfg["sources"].get(n, {}).get("enabled", True))]
-        # One thread per board: requests to the same site stay sequential and paced.
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(wanted) or 1) as pool:
-            for name, got in pool.map(run_source, wanted):
-                counts[name] = len(got)
-                found.extend(got)
-                print(f"{name:18s} {len(got):4d} raw results", file=sys.stderr)
-        health_check(counts)
-
-    seen_keys = {dedup_key(p): pid for pid, p in store.items()}
-    new_ids = []
-    for p in found:
-        key = dedup_key(p)
-        if p["id"] in store or key in seen_keys:
-            old = store.get(p["id"]) or store[seen_keys[key]]
-            for k in ("deadline", "summary", "field", "funding", "org", "country", "city"):
-                if p.get(k) and not old.get(k):
-                    old[k] = p[k]
-            if p["url"] != old["url"] and p["url"] not in old.setdefault("also_on", []):
-                old["also_on"].append(p["url"])
-            continue
-        prefilter(p, cfg)
-        if "not-phd-role" in p["flags"] or "expired" in p["flags"]:
-            continue  # never worth keeping: postdocs, chairs, closed calls
-        p["first_seen"] = TODAY.isoformat()
-        p["status"] = "new"
-        store[p["id"]] = p
-        seen_keys[key] = p["id"]
-        new_ids.append(p["id"])
-
-    for p in store.values():
-        prefilter(p, cfg)
-        if "expired" in p["flags"] and p.get("status") in ("new", "seen"):
-            p["status"] = "expired"
-    removed = prune(store)
-
-    STORE.parent.mkdir(parents=True, exist_ok=True)
-    STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False))
-
+    for note in notes:
+        print(f"  ! {note}", file=sys.stderr)
     floor = cfg.get("min_score_to_keep", 15)
-    fresh = sorted((store[i] for i in new_ids), key=lambda p: -p["prefilter"])
+    fresh = sorted((postings[i] for i in new if i in postings), key=lambda p: -p["prefilter"])
     keep = [p for p in fresh if p["prefilter"] >= floor and p["status"] == "new"]
-    print(f"\n{len(found)} results, {len(new_ids)} new, {len(keep)} above prefilter {floor}. "
-          f"Store now holds {len(store)} postings" + (f" ({removed} stale ones removed)" if removed else "") + ".\n")
+    found = sum(len(r.posts) for r in results.values())
+    print(f"\n{found} results, {len(new)} new, {len(keep)} above prefilter {floor}. "
+          f"Store now holds {len(postings)} postings" + (f" ({removed} stale ones removed)" if removed else "") + ".")
+    if outside:
+        print(f"{sum(outside.values())} outside Europe left out ({', '.join(f'{c} {n}' for c, n in outside.most_common(6))}). "
+              'To keep a country, add it to "extra_countries" in config/search.json.')
+    for pid, changes in changed:
+        if pid in postings:
+            print(f"Changed: {pid} {postings[pid]['title'][:60]}: {'; '.join(changes)}")
+    watched = [postings[i] for i in gone if i in postings and (postings[i].get("fit") or postings[i].get("tid"))]
+    for p in watched:
+        print(f"No longer on its board: {p['id']} {p['title'][:60]}. Check it with scripts/alive.py.")
+    print()
     pool = keep if not args.rescore else sorted(
-        (p for p in store.values() if p["status"] == "new" and p["prefilter"] >= floor), key=lambda p: -p["prefilter"])
+        (p for p in postings.values() if p["status"] in ("new", "seen") and p["prefilter"] >= floor), key=lambda p: -p["prefilter"])
     for p in pool[:args.top]:
-        flags = " ".join(f"[{f}]" for f in p["flags"])
-        print(f"{p['prefilter']:3d}  {p['id']}  {p['title'][:78]}")
-        print(f"     {p['org'][:50]} | {p['country']} | deadline {p['deadline'] or '?'} {flags}")
-        print(f"     {p['url']}")
+        show(p)
     if len(pool) > args.top:
         print(f"\n... {len(pool) - args.top} more: python3 scripts/ops.py postings")
 

@@ -21,7 +21,9 @@ Do this:
 4. Write the report to `{report}` in the structure given in `modes/evaluate.md`
    (sections you did not research say "not researched in batch").
 5. Write the result as JSON to `{result}`, exactly these keys:
-   {{"id": "{id}", "fit": <number 1.0-5.0>, "verdict": "<band or gate that failed>",
+   {{"id": "{id}", "dims": {{"research": <1-5>, "methods": <1-5>, "eligibility": <1-5>,
+     "supervisor": <1-5>, "funding": <1-5>, "odds": <1-5>, "place": <1-5>}},
+     "fit": <weighted total 1.0-5.0>, "verdict": "<band or gate that failed>",
      "report": "{report}", "gates_failed": [<names>], "checks": [<open CHECK items>],
      "reason_in": "<one line>", "reason_out": "<one line>"}}
 
@@ -32,7 +34,9 @@ Rules for batch workers:
 - Do not draft application material, do not contact anyone, do not send or
   submit anything.
 - If the advert cannot be read or the position is closed, still write the JSON,
-  with "fit": 1.0 and the reason in "verdict".
+  with "fit": 1.0, no "dims", and the reason in "verdict".
+- The coordinator recomputes the total from "dims" and caps it at 2.0 when
+  "gates_failed" is not empty, so make sure both are right.
 - Judge "still open" from the deadline and from whether the institution's own
   page loads. Template labels are not evidence: EURAXESS pages carry a hidden
   "STATUS: EXPIRED" label on every offer, open or closed. If you cannot tell,

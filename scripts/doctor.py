@@ -6,15 +6,21 @@
 
 Exit code 0 when nothing is broken (warnings allowed), 1 otherwise.
 """
+import concurrent.futures
 import importlib.util
 import json
 import re
 import shutil
 import sys
+import urllib.parse
+import urllib.robotparser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import scan  # noqa: E402
+import web  # noqa: E402
+from boards import BOARDS, enabled  # noqa: E402
 
 OK, WARN, BAD = "ok  ", "warn", "FAIL"
 results = []
@@ -23,6 +29,35 @@ results = []
 def note(level, what, hint=""):
     results.append(level)
     print(f"[{level}] {what}" + (f"\n       {hint}" if hint and level != OK else ""))
+
+
+def allowed(url):
+    """Does the site's robots.txt let scripts read this address? None when it cannot be told."""
+    parts = urllib.parse.urlsplit(url)
+    raw = web.fetch(f"{parts.scheme}://{parts.netloc}/robots.txt", retries=0)
+    if not raw.ok or "<html" in raw[:500].lower():
+        return True if getattr(raw, "status", 0) == 404 else None
+    rules = urllib.robotparser.RobotFileParser()
+    rules.parse(raw.splitlines())
+    return rules.can_fetch("phd-hunter", url)
+
+
+def check_board(name, cfg):
+    """(level, text, hint) for one board: does it still return results, and may it be read?"""
+    board, spec = BOARDS[name], cfg.get("sources", {}).get(name, {})
+    if name == "euraxess" and spec.get("facets"):
+        spec = {**spec, "facets": dict(list(spec["facets"].items())[:1])}  # one page is enough to know
+    robots = allowed(board.home)
+    if robots is False:
+        return WARN, f"board {name}: its robots.txt asks scripts not to read {board.home}", "Switch it off in config/search.json and open it in a browser instead."
+    got = scan.run_board(name, {**spec, "pages": 1}, (cfg.get("queries") or ["phd"])[:1])
+    if got.listed:
+        return OK, f"board {name}: {len(got.posts)} doctoral posts, {got.listed} listed" + ("" if robots else "; robots.txt could not be read")
+    if got.failed and not got.errors:
+        return WARN, f"board {name}: the site did not answer ({', '.join(map(str, sorted(set(got.failed))))})", "Usually temporary. Try again later."
+    if not board.feed:
+        return WARN, f"board {name}: no results for '{(cfg.get('queries') or ['phd'])[0]}'", "Try another query: python3 scripts/scan.py --source " + name
+    return BAD, f"board {name}: 0 results" + (f" ({got.errors[0][:80]})" if got.errors else ""), "Its parser may be out of date. See docs/ADDING_A_BOARD.md."
 
 
 def main():
@@ -88,10 +123,11 @@ def main():
         note(WARN, "No scan yet", "Run /phd-hunter scan (or python3 scripts/scan.py).")
     log = ROOT / "data" / "scan_log.json"
     if log.exists():
-        last = json.loads(log.read_text())[-1]
-        dead = [k for k, v in last["counts"].items() if v == 0]
-        note(WARN if dead else OK, f"last scan {last['date']}" + (f": no results from {', '.join(dead)}" if dead else ": every board returned results"),
-             "A board with 0 results usually changed its page layout: its parser in scripts/scan.py needs a look." if dead else "")
+        entries = json.loads(log.read_text(encoding="utf-8"))
+        last = entries[-1]
+        dead = [k for k, v in last["counts"].items() if v == 0 and any(e["counts"].get(k) for e in entries)]
+        note(WARN if dead else OK, f"last scan {last['date']}" + (f": nothing any more from {', '.join(dead)}" if dead else ": no board went silent"),
+             "A board that used to give results and now gives none usually changed its page layout: see scripts/boards/." if dead else "")
 
     # --- privacy
     gitignore = ROOT / ".gitignore"
@@ -102,21 +138,10 @@ def main():
 
     # --- boards
     if online and cfg:
-        import scan
-        for name, fn in scan.SOURCES.items():
-            spec = cfg["sources"].get(name, {})
-            if not spec.get("enabled", True):
-                continue
-            try:
-                query = "__all__" if name in scan.FEEDS else (cfg["queries"][0] if cfg.get("queries") else "phd")
-                extra = {"facets": dict(list(spec["facets"].items())[:1])} if name == "euraxess" and spec.get("facets") else {}
-                got = fn(query, 1, **extra)
-            except Exception as exc:
-                got, err = [], str(exc)[:80]
-            else:
-                err = ""
-            note(OK if got else BAD, f"board {name}: {len(got)} results" + (f" ({err})" if err else ""),
-                 "" if got else "Parser may be out of date. See docs/ADDING_A_BOARD.md.")
+        names = [n for n in BOARDS if enabled(n, cfg.get("sources", {}))]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+            for line in pool.map(lambda n: check_board(n, cfg), names):
+                note(*line)
 
     bad, warn = results.count(BAD), results.count(WARN)
     print(f"\n{bad} problem(s), {warn} warning(s).")

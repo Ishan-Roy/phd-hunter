@@ -12,7 +12,10 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import store  # noqa: E402
+
+ROOT = store.ROOT
 
 
 def main():
@@ -20,7 +23,7 @@ def main():
     template = ROOT / "scripts" / "browser" / f"{board}.js"
     if not template.exists():
         sys.exit(f"No collector for '{board}'. Available: " + ", ".join(p.stem for p in template.parent.glob("*.js")))
-    cfg = json.loads((ROOT / "config" / "search.json").read_text())
+    cfg = store.load_config()
     spec = cfg.get("sources", {}).get(board, {})
     fields = spec.get("fields") or []
     if not fields:

@@ -32,23 +32,24 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import scan  # noqa: E402
+import rubric  # noqa: E402
+import store  # noqa: E402
 
-ROOT = scan.ROOT
+ROOT = store.ROOT
 OUT = ROOT / "data" / "batch"
 PRESETS = {"claude": "claude -p", "codex": "codex exec", "gemini": "gemini -p", "opencode": "opencode run"}
 
 
-def pick(store, top, ids):
+def pick(postings, top, ids):
     if ids:
-        chosen = [p for k, p in store.items() if any(k == i or k.endswith(i) for i in ids)]
-        missing = [i for i in ids if not any(k == i or k.endswith(i) for k in store)]
+        chosen = [p for k, p in postings.items() if any(k == i or k.endswith(i) for i in ids)]
+        missing = [i for i in ids if not any(k == i or k.endswith(i) for k in postings)]
         if missing:
             sys.exit(f"Not in the store: {', '.join(missing)}")
         return chosen
-    pool = [p for p in store.values()
-            if p.get("status") == "new" and not p.get("fit") and "expired" not in p.get("flags", [])
-            and not any(f.startswith("gate-") or f.endswith("-blocks") or f == "role-unclear" for f in p.get("flags", []))]
+    pool = [p for p in postings.values()
+            if p.get("status") in ("new", "seen") and not p.get("fit") and not store.gated(p)
+            and not {"expired", "role-unclear", "not-phd-role", "outside-region", "left-board"} & set(p.get("flags", []))]
     pool.sort(key=lambda p: (-p.get("prefilter", 0), p.get("deadline") or "9999"))
     return pool[:top]
 
@@ -85,10 +86,14 @@ def run_worker(p, cmd, deep, timeout):
     return p["id"], state, round(time.time() - started), result
 
 
-def merge(store, outcomes):
+def merge(postings, outcomes):
+    """Read the workers' result files into the postings. Returns [(fit, posting, result)]."""
     scored = []
     for pid, state, secs, result in outcomes:
-        p = store[pid]
+        p = postings.get(pid)
+        if not p:
+            print(f"  FAILED {pid}: it is no longer in the store.")
+            continue
         if not result.exists():
             log = OUT / f"{pid}.log"
             said = next((l.strip() for l in log.read_text(errors="ignore").splitlines() if l.strip()), "") if log.exists() else ""
@@ -98,19 +103,28 @@ def merge(store, outcomes):
                 print("         Your agent CLI is not signed in in this terminal. Sign in there once, then rerun.")
             continue
         try:
-            r = json.loads(result.read_text())
-            fit = float(r["fit"])
+            r = json.loads(result.read_text(encoding="utf-8"))
+            gates, dims = [str(g) for g in r.get("gates_failed") or []], None
+            if r.get("dims"):  # the total is worked out here, the same way for every worker
+                dims = rubric.parse(" ".join(f"{k}={v}" for k, v in r["dims"].items()))
+                fit = rubric.total(dims, gates)[0]
+            else:
+                fit = float(r["fit"])
+                fit = min(fit, rubric.GATE_CAP) if gates else fit
             if r.get("id") != pid or not 1.0 <= fit <= 5.0:
                 raise ValueError("wrong id or fit out of range")
         except (ValueError, KeyError, TypeError) as exc:
             print(f"  FAILED {pid}: result file is not usable ({exc}).")
             continue
-        p["fit"], p["status"] = round(fit, 1), "evaluated"
-        p["verdict"] = str(r.get("verdict", ""))[:120]
+        p["fit"], p["scored"] = round(fit, 1), store.today().isoformat()
+        if p.get("status") != "tracked":
+            p["status"] = "evaluated"
+        if dims:
+            p["dims"] = dims
+        p["verdict"] = f"Blocked: {', '.join(gates)}"[:120] if gates else str(r.get("verdict") or rubric.band(fit))[:120]
         p["report"] = str(r.get("report", ""))[:200]
-        p["batch"] = {"date": scan.TODAY.isoformat(), "checks": r.get("checks", []), "gates_failed": r.get("gates_failed", [])}
+        p["batch"] = {"date": store.today().isoformat(), "checks": r.get("checks", []), "gates_failed": gates}
         scored.append((fit, p, r))
-    scan.STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False))
     return scored
 
 
@@ -125,12 +139,11 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
-    cfg = json.loads(scan.CONFIG.read_text()).get("batch", {}) if scan.CONFIG.exists() else {}
+    cfg = store.read_json(store.CONFIG, {}).get("batch", {})
     cli = a.cli or cfg.get("cli") or "claude"
     cmd = shlex.split(PRESETS.get(cli, cli))
     workers = max(1, min(a.workers or cfg.get("workers", 3), 8))
-    store = scan.load_store()
-    chosen = pick(store, a.top, a.ids)
+    chosen = pick(store.load_postings(), a.top, a.ids)
     if not chosen:
         sys.exit("Nothing to evaluate: no unscored, open, unblocked positions. Run scan and enrich first.")
 
@@ -152,7 +165,8 @@ def main():
             outcomes.append(outcome)
             print(f"  finished {outcome[0]} ({outcome[1]}, {outcome[2]}s)")
     print()
-    scored = merge(store, outcomes)
+    with store.edit_postings() as postings:  # opened only now: a scan or a decision made meanwhile is kept
+        scored = merge(postings, outcomes)
     for fit, p, r in sorted(scored, key=lambda x: -x[0]):
         print(f"{fit:.1f}  {p['title'][:66]}\n     {p.get('org', '')[:40]} | {p['verdict']}\n     + {r.get('reason_in', '')[:100]}\n     - {r.get('reason_out', '')[:100]}")
     print(f"\n{len(scored)} of {len(chosen)} scored. Short-form scores: run evaluate on the best before applying.")
