@@ -447,8 +447,7 @@ python3 -m unittest discover tests
 No personal data, ever, and nothing that logs in, posts, sends or gets around a bot check. Details in [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem? Report it privately: [SECURITY.md](SECURITY.md).
 
 ## Credits and licence
-
-Inspired by [career-ops](https://github.com/career-ops-hq/career-ops) (families of boards, safe parallel writes, repost detection, calibrating scores against outcomes, offer preparation) and [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search) (the guard against hidden text, the check for copied wording, the second reader, the frozen copy of what was sent). The ideas are theirs; the code here is written for this project. Data on people and projects comes from [OpenAlex](https://openalex.org) and [CORDIS](https://cordis.europa.eu).
+Data on people and projects comes from [OpenAlex](https://openalex.org) and [CORDIS](https://cordis.europa.eu).
 
 ### Forks, attribution and the name
 
