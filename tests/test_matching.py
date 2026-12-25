@@ -141,5 +141,15 @@ class SameAdvert(unittest.TestCase):
         self.assertEqual(self.relation({"source": "x", "url": "https://a.example/1"}, {"source": "x", "url": "https://a.example/2"}), "repost")
 
 
+class FalseFriends(unittest.TestCase):
+    def test_everyday_words_of_other_languages_are_not_research_terms(self):
+        for text in ("Arbetet genomförs genom fältstudier.", "Vi genomför intervjuer."):
+            self.assertEqual(matching.find("genom", places.fold(text)), "", text)
+        for text in ("genomics", "Genomik", "génomique", "the human genome", "epigenomic data"):
+            self.assertTrue(matching.find("genom", places.fold(text)), text)
+        self.assertEqual(matching.find("quantum", places.fold("kvantitativa metoder och kvantifiering")), "")
+        self.assertTrue(matching.find("quantum", places.fold("kvantmekaniska system")))
+
+
 if __name__ == "__main__":
     unittest.main()

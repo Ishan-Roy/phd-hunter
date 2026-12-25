@@ -33,6 +33,11 @@ _PREFIX = (r"(?:(?:agro|anthropo|archaeo|astro|bio|chemo|cross|cyber|electro|eth
            r"psycho|quasi|radio|semi|socio|spectro|techno|tele|thermo|trans|ultra)[-\s]?){0,2}")
 
 
+# Stems that begin everyday words of another language. In Swedish, "genom" is "through" and
+# "genomföra" is "to carry out"; "kvantitativ" is quantitative, not quantum.
+FALSE_FRIENDS = {"genom": r"(?=(?:e|es|i[ck]\w*|isk\w*|isch\w*|iq\w*)\b)", "kvant": r"(?!it|if)"}
+
+
 @functools.lru_cache(maxsize=8192)
 def term_rx(term, compounds=False):
     """A keyword as a pattern. It matches from the start of a word, so stems work
@@ -44,8 +49,7 @@ def term_rx(term, compounds=False):
     body = r"[\s\-/]*".join(re.escape(w).replace(r"\*", r"\w*") for w in re.split(r"[\s\-]+", core) if w)
     if not body:
         return re.compile(r"(?!)")
-    if core == "genom":  # on its own that is Swedish for "through"
-        body += r"(?=[a-z])"
+    body += FALSE_FRIENDS.get(core, "")
     anywhere = compounds and len(core) >= 5 and not term[:1].isspace()
     head = "" if anywhere else r"(?<![a-z0-9])" + ("" if term[:1].isspace() or len(core) <= 3 else _PREFIX)
     whole = term[-1:].isspace() or (len(core) <= 3 and core.isalnum())

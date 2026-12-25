@@ -21,6 +21,7 @@ import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import advert  # noqa: E402
 import matching  # noqa: E402
 import pages  # noqa: E402
 import places  # noqa: E402
@@ -37,6 +38,8 @@ OPENING = re.compile(
 PAST = re.compile(r"\b(?:former|alumni|defen[cs]e|defended|graduated|completed|closed|filled|expired|no (?:open|vacan|current)|currently no|not (?:hiring|recruiting)|"
                   r"abgeschlossen|besetzt|ehemalig|keine (?:offenen|freien)|geen (?:open )?vacatures)\w*", re.I)
 
+SENTENCE = re.compile(r"[.…!?]$|^(?:we|the|this|in this|as an?|are you|our|you|wir|sie|die|der|das|f[uü]r|vi|du|wij|je|nous|le|la)\b", re.I)
+
 
 def openings(page, url):
     """[(line, link, teaser)] on a page that speak of an open doctoral post."""
@@ -47,10 +50,17 @@ def openings(page, url):
     for i, line in enumerate(lines):
         if len(line) > 400 or not matching.is_doctoral(line) or PAST.search(line):
             continue
-        link = next((href for label, href in links.items() if len(label) > 7 and (label in line or line in label)), "")
+        link = next((href for label, href in links.items() if len(label) > 7 and (line in label or (label in line and len(label) * 2 >= len(line)))), "")
         if not (OPENING.search(line) or (link and OPENING.search(urllib.parse.unquote(link)))):
             continue
-        if i - last <= 2 and len(line) > 110:  # the text under a headline that was just counted
+        if not link and (i - last <= 2 and len(line) > 110 or i - last <= 6 and len(line) > 60 and SENTENCE.search(line)):
+            continue  # the text under a headline that was just counted
+        below = []  # what the page says under this headline, up to the next one
+        for t in lines[i + 1:i + 6]:
+            if matching.is_doctoral(t) and OPENING.search(t) and (t in links or len(t) < 110) and not SENTENCE.search(t):
+                break
+            below.append(t)
+        if advert.closed("\n".join(below)):
             last = i
             continue
         # No page of its own: a link that scrolls to the line in the browser.

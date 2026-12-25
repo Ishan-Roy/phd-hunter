@@ -8,7 +8,7 @@ from helpers import CFG, online
 
 import places  # noqa: E402
 import web  # noqa: E402
-from boards import BOARDS, base, enabled, universities  # noqa: E402
+from boards import BOARDS, advert_html, base, enabled, universities  # noqa: E402
 
 EURAXESS = """<article id="job-teaser-content"><span class="ecl-label ecl-label--low">JOB</span><span class="ecl-label">{country}</span>
 <ul><li class="ecl-content-block__primary-meta-item"><a href="/x">{org}</a></li><li>Posted on: 1 December 2026</li></ul>
@@ -94,6 +94,14 @@ class Euraxess(unittest.TestCase):
         japan = json.loads((universities.__globals__["UNIVERSITIES"].parent / "euraxess-fields.json").read_text(encoding="utf-8"))["countries"].get("Japan")
         self.assertFalse(any(f"job_country%3A{japan}&" in u for u in asked if japan))
         self.assertTrue(any("job_country" in u for u in asked))
+
+
+class Adverts(unittest.TestCase):
+    def test_a_jobbnorge_advert_is_read_in_the_language_it_exists_in(self):
+        english = json.dumps({"components": [{"heading": "About", "text": "<p>A PhD position in syntax.</p>"}]})
+        for address in ("https://www.jobbnorge.no/ledige-stillinger/stilling/7", "https://www.jobbnorge.no/en/available-jobs/job/7"):
+            with online({"jobId=7&languageId=2": english}):
+                self.assertIn("A PhD position in syntax.", advert_html(address))
 
 
 class Walking(unittest.TestCase):

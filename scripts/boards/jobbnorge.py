@@ -35,11 +35,17 @@ def search(query, pages, spec):
 
 
 def advert(url):
-    """The advert as HTML. The page itself is an empty shell that loads its text from this public service."""
-    number = re.search(r"/stilling/(\d+)", url)
-    raw = web.fetch(f"https://id.jobbnorge.no/api/JobListing?jobId={number.group(1)}&languageId=1", timeout=35) if number else ""
-    try:
-        parts = json.loads(raw or "{}").get("components", [])
-    except (json.JSONDecodeError, AttributeError):
-        return raw
-    return "".join(f"<h2>{html.escape(str(p.get('heading') or ''))}</h2><div>{p.get('text') or ''}</div>" for p in parts if isinstance(p, dict))
+    """The advert as HTML. The page itself is an empty shell that loads its text from this public service,
+    one language at a time: 1 is Norwegian, 2 English, 3 Nynorsk. Most adverts exist in only one of them."""
+    number, raw = re.search(r"/(?:stilling|job)/(\d+)", url), web.Page("")
+    for language in (1, 2, 3) if number else ():
+        raw = web.fetch(f"https://id.jobbnorge.no/api/JobListing?jobId={number.group(1)}&languageId={language}", timeout=35)
+        try:
+            parts = json.loads(raw or "{}").get("components") or []
+        except (json.JSONDecodeError, AttributeError):
+            parts = []
+        if parts:
+            return "".join(f"<h2>{html.escape(str(p.get('heading') or ''))}</h2><div>{p.get('text') or ''}</div>" for p in parts if isinstance(p, dict))
+        if raw.status not in (200, 404):
+            break  # down or busy: asking for another language will not help
+    return raw

@@ -33,6 +33,21 @@ class Openings(unittest.TestCase):
         self.assertEqual(self.lines(f"<h3>Funded PhD position in language technology</h3><p>{teaser}</p>"), ["Funded PhD position in language technology"])
 
 
+    def test_details_between_headline_and_text_do_not_make_a_second_opening(self):
+        page = pages.read(TEXT + '<a href="/chair/1.html">Funded 4-year PhD position in language modelling</a><p>PhD</p><a href="/chair?type=2">full-time</a><p>Group A</p>'
+                          "<p>We are looking for a full-time PhD candidate to join the group.</p>", URL)
+        self.assertEqual([line for line, _, _ in watch.openings(page, URL)], ["Funded 4-year PhD position in language modelling"])
+
+    def test_two_long_headlines_are_two_openings(self):
+        both = ["PhD position (65 %, three years) in historical linguistics and language change", "PhD position (100 %, four years) in phonetics and speech perception, start in April"]
+        self.assertEqual(self.lines("".join(f"<li>{t}</li>" for t in both)), both)
+
+    def test_an_opening_marked_closed_is_left_out_and_the_next_one_stays(self):
+        self.assertEqual(self.lines("<h3>PhD position in syntax</h3><p>full-time</p><p>*** Deadline has passed ***</p><h3>PhD position in phonology</h3><p>full-time</p>"),
+                         ["PhD position in phonology"])
+        self.assertEqual(self.lines("<h3>PhD position in syntax</h3><h3>PhD position in phonology</h3><p>*** Deadline has passed ***</p>"), ["PhD position in syntax"])
+
+
 class Checking(Sandbox):
     def check(self, body, status=200):
         with online({"uni.example": TEXT + body}, status):
