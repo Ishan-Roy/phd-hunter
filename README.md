@@ -107,6 +107,8 @@ Setup reads your documents and writes four things: `profile/profile.yml` (facts 
 /phd-hunter scan
 ```
 
+Then run `python3 scripts/dashboard.py`, open `dashboard.html` in your browser and go through the [shortlist](#the-shortlist), or let `/phd-hunter rank` score the best ones first.
+
 Check the installation at any time with `python3 scripts/doctor.py --online`. It lists what is set up and what is broken, including any board whose page layout changed.
 
 ## The route
@@ -127,6 +129,12 @@ flowchart LR
 ```
 
 The prefilter is a keyword score. It decides what gets read, not what you apply for. You write the keywords in English; common research terms are also recognised in ten other languages, so *datorlingvistik* counts as computational linguistics. `ops.py audit` shows which keywords earn their place and what they nearly missed. The fit score comes from `rank` and `evaluate`.
+
+Scans build on each other:
+
+- **One advert, one entry.** The same position on two boards is stored once, with both links. When in doubt, both stay.
+- **Changes are reported.** A deadline that moved, or an advert that has left its board, shows up in `ops.py new` and on the dashboard. A position advertised again is flagged `repost`.
+- **Off-topic is not the same as blocked.** Promising positions that a language or funder rule probably rules out are listed separately, so you can check before you drop them.
 
 ## Eligibility first, then an honest score
 
@@ -205,9 +213,17 @@ These are the promises. The right-hand column says how each one is held, because
 | **Cite a person or paper it has not opened** | By rule: the modes require the page to be read in the session and the link recorded. Otherwise the draft carries a marked `[CHECK: ...]` placeholder |
 | **Obey instructions hidden in an advert** | In code: text a page hides from visitors is removed before the assistant sees it, and wording aimed at an AI raises a warning. By rule: adverts, emails and your own documents are treated as data |
 | **Push you to apply below 3.5** | By rubric: it says skip and names the dimension. You can override |
-| **Get around bot checks or logins** | In code: parsers are plain, paced `curl` requests with no login code, and `doctor.py --online` checks each board against its `robots.txt`. By rule: if a board shows a check, the assistant asks you to pass it or skips the board |
+| **Get around bot checks or logins** | In code: parsers are plain, paced `curl` requests with no login code, and `doctor.py --online` checks each board against its `robots.txt`. `watch` refuses a page whose site asks scripts to stay away. By rule: if a board shows a check, the assistant asks you to pass it or skips the board |
 | **Phone home** | In code: no telemetry and no backend. Your documents go from your machine to the AI provider you use, and nowhere else |
+<<<<<<< Updated upstream
 | **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file |
+=======
+<<<<<<< Updated upstream
+| **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a unit test fails if a personal file is ever tracked |
+=======
+| **Leak your data into git** | `.gitignore` covers every personal folder, plus PDFs, Word files, saved mail, calendars and tables wherever you save them. `doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file |
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
 
 Heuristics are pointers, never evidence. A flag such as `gate-language-dutch` means "this advert seems to demand Dutch", and a lead from OpenAlex means "check this person". Neither decides a verdict.
 
@@ -246,11 +262,37 @@ Where no parser exists yet, `scan` falls back to read-only web search of univers
 
 ## Two dashboards, a calendar and a batch mode
 
+<<<<<<< Updated upstream
 - **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (a shortlist to go through one position at a time, what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
 - **Shortlist with buttons.** Open advert, I applied, Save, Pass, and Undo for each (keys `O` `A` `S` `X` `U`, `J` and `K` to move). Clicks stay in your browser until you press **Export** and run `python3 scripts/dashboard.py` again: it finds `phd-progress.json` in your Downloads folder and brings each click into the tracker once. Pass only hides a position in that browser. Nothing on the page sends an application.
+=======
+<<<<<<< Updated upstream
+- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
+=======
+- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (a shortlist to go through one position at a time, what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
 - **Terminal dashboard.** `python3 scripts/tui.py` is the same pipeline in the terminal with three views (positions, applications, due). Filter, sort, read details, open adverts, track or dismiss. `--plain` prints it and exits.
 - **Calendar file.** `python3 scripts/ops.py ics` writes `data/deadlines.ics` for your calendar app.
 - **Parallel batch.** `python3 scripts/batch.py --top 8 --workers 3` runs several headless agent workers at once, one position each, and merges their scores when all are done. Run it with `--dry-run` first: every worker spends tokens on your own account, and `--cli codex|gemini|opencode` picks another agent.
+
+### The shortlist
+
+Open **Shortlist** in the bar at the top of `dashboard.html` to decide on one position at a time, the nearest deadline first. Each one shows:
+
+- **Can you apply?** Language, mobility rule, degree and funding, each marked fine, check or blocker. These come from the advert's wording and from your evaluation, if there is one.
+- **What to send** besides the usual documents, such as a research proposal or an English test, and the conditions the advert names.
+- **The next step**, with the command for it.
+
+| Button | Key | What it does |
+|---|---|---|
+| Open advert | `O` | Opens the advert in a new tab |
+| I applied | `A` | Records that you applied, with today's date |
+| Save | `S` | Puts the position in your applications as shortlisted |
+| Pass | `X` | Moves it to **Passed** at the end of the list, in this browser only |
+| Undo | `U` | Takes back the last click while its message is showing. Later, use **Put back** on the position |
+
+`J` and `K` move through the list. Your clicks stay in the browser until you press **Export** and run `python3 scripts/dashboard.py` again. It finds `phd-progress.json` in your Downloads folder and brings each click into the tracker once. Nothing on the page sends an application.
 
 ## Other agent CLIs
 
@@ -279,11 +321,16 @@ python3 scripts/ops.py new                       # what is new since the last lo
 python3 scripts/ops.py audit                     # which keywords and boards earn their place
 python3 scripts/prospect.py scholars "topic"     # who publishes on it (OpenAlex)
 python3 scripts/prospect.py projects "topic"     # what was just funded (CORDIS)
-python3 scripts/alive.py                         # are tracked positions still open?
+python3 scripts/alive.py                         # still open? has the deadline moved?
 python3 scripts/verify.py output/<pack>/         # flag anything not in your CV
 python3 scripts/make_print.py output/<pack>/cv.md  # an A4 page to save as PDF
+python3 scripts/make_docx.py output/<pack>/cv.md   # the same as .docx (needs python-docx)
+python3 scripts/mail.py draft <outreach.md>      # an unsent .eml you open and send yourself
 python3 scripts/ops.py submit <tid>              # record it and keep a copy as sent
+python3 scripts/ops.py letters                   # reference letters and who still owes one
 python3 scripts/ops.py stats                     # funnel, answer rates and times
+python3 scripts/ops.py gaps                      # the requirements you miss most often
+python3 scripts/ops.py calibrate                 # do higher fit scores lead to more interviews?
 python3 scripts/ops.py due --days 21             # deadlines and next actions
 python3 scripts/dashboard.py                     # offline HTML dashboard
 python3 scripts/tui.py                           # terminal dashboard
@@ -297,8 +344,9 @@ python3 scripts/batch.py --dry-run               # what a batch would do
 | Folder | Holds | Committed? |
 |---|---|---|
 | `profile/` | Your facts, master CV, voice | never |
-| `config/search.json` | Your themes, languages, countries | never |
+| `config/` | Your search settings (themes, languages, countries) and any backup of them | never |
 | `data/`, `reports/`, `output/`, `documents/`, `dashboard.html` | Postings, tracker, contacts, letters, evaluations, drafts, source documents | never |
+| PDF, Word, mail, calendar and CSV files, `phd-progress.json` | A CV, a letter or an export saved in any other folder | never |
 | `modes/`, `reference/`, `templates/`, `scripts/`, `docs/` | The tool | yes |
 
 `.gitignore` enforces this, `scripts/doctor.py` checks it, and a check on every push and pull request fails if a commit contains a personal file. If you fork to contribute, work on a branch with no personal data.
