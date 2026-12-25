@@ -3,7 +3,7 @@ message: "If you use phd-hunter in your work or build on it, please cite it as b
 title: "phd-hunter: a local, human-in-the-loop PhD hunter for Europe"
 type: software
 authors:
-  - name: "RoyIshan and phd-hunter contributors"
+  - name: "Ishan-Roy and phd-hunter contributors"
 repository-code: "https://github.com/Ishan-Roy/phd-hunter"
 license: MIT
 keywords:

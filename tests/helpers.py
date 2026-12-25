@@ -13,6 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import progress  # noqa: E402
 import scan  # noqa: E402
 import store  # noqa: E402
 import web  # noqa: E402
@@ -39,6 +40,9 @@ class Sandbox(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(store.use, store.ROOT)
         self.root = Path(tmp.name)
+        away = mock.patch.object(progress, "DOWNLOADS", self.root / "Downloads")
+        away.start()
+        self.addCleanup(away.stop)
         store.use(self.root)
         store.write_atomic(store.CONFIG, json.dumps(CFG))
 

@@ -11,7 +11,7 @@ import extract_docs  # noqa: E402
 import sync_agents  # noqa: E402
 from boards import BOARDS, universities  # noqa: E402
 
-PERSONAL = ("profile/", "data/", "reports/", "output/", "documents/", "config/search.json", "dashboard.html")
+PERSONAL = ("profile/", "data/", "reports/", "output/", "documents/", "config/", "dashboard.html")
 ALLOWED = ("profile/README.md", "documents/README.md")
 
 
@@ -53,10 +53,21 @@ class Packaging(unittest.TestCase):
             self.assertIn(f"modes/{mode}.md", skill, f"SKILL.md does not route to {mode}")
             self.assertTrue((ROOT / ".claude" / "commands" / f"{mode}.md").exists(), f"no /{mode} command")
 
-    def test_gitignore_covers_personal_paths(self):
-        rules = (ROOT / ".gitignore").read_text(encoding="utf-8")
-        for path in ("profile/", "config/search.json", "data/", "reports/", "output/", "documents/", "dashboard.html"):
-            self.assertIn(path, rules)
+    def test_gitignore_covers_personal_files(self):
+        """Asks git itself, in an empty repository that has only our .gitignore."""
+        private = ["profile/cv.md", "config/search.json", "config/search.backup.json", "data/tracker.csv", "reports/x.md", "output/A001-x/letter.html",
+                   "documents/thesis.pdf", "dashboard.html", "dashboard-copy.html", "phd-progress.json", "phd-progress (1).json", "cv.pdf", "docs/letter.docx",
+                   "letter.eml", "mail.mbox", "deadlines.ics", "tracker.csv", ".env", ".claude/settings.local.json", "CLAUDE.local.md"]
+        public = ["profile/README.md", "documents/README.md", "templates/dashboard-page.html", "templates/cv.example.md", "templates/search.example.json", ".claude/commands/scan.md"]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
+            try:
+                subprocess.run(["git", "init", "-q", tmp], check=True, capture_output=True, timeout=20)
+                out = subprocess.run(["git", "-c", "core.excludesFile=/dev/null", "check-ignore", "--no-index", "--stdin", "-z"], cwd=tmp, timeout=20,
+                                     input="\0".join(private + public), capture_output=True, text=True)
+            except (OSError, subprocess.SubprocessError):
+                self.skipTest("git not available")
+        self.assertEqual(sorted(filter(None, out.stdout.split("\0"))), sorted(private))
 
     def test_no_part_of_the_tool_is_ignored_by_git(self):
         """A file that .gitignore swallows works here and is missing for everybody else."""
@@ -76,7 +87,8 @@ class Packaging(unittest.TestCase):
             self.skipTest("git not available")
         if out.returncode != 0:
             self.skipTest("not a git repository")
-        leaked = [f for f in out.stdout.splitlines() if f.startswith(PERSONAL) and f not in ALLOWED]
+        ignored = subprocess.run(["git", "ls-files", "--cached", "--ignored", "--exclude-per-directory=.gitignore"], cwd=ROOT, capture_output=True, text=True, timeout=20)
+        leaked = sorted({f for f in out.stdout.splitlines() if f.startswith(PERSONAL) and f not in ALLOWED} | set(ignored.stdout.splitlines()))
         self.assertEqual(leaked, [], "personal files are tracked by git: remove them with `git rm --cached`")
 
 

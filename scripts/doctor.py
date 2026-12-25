@@ -118,9 +118,9 @@ def main():
 
     # --- privacy
     gitignore = ROOT / ".gitignore"
-    needed = ["profile/", "data/", "reports/", "output/", "documents/", "config/search.json"]
+    needed = ["profile/", "data/", "reports/", "output/", "documents/", "config/", "phd-progress", "*.pdf", "*.eml"]
     missing = [n for n in needed if not gitignore.exists() or n not in gitignore.read_text()]
-    note(BAD if missing else OK, ".gitignore protects personal folders" + (f" (missing: {', '.join(missing)})" if missing else ""),
+    note(BAD if missing else OK, ".gitignore protects personal files" + (f" (missing: {', '.join(missing)})" if missing else ""),
          "Your CV, tracker and drafts must never be committed." if missing else "")
 
     # --- boards

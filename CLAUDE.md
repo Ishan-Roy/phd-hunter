@@ -16,7 +16,7 @@ sends and submits.
 | `profile/cv.md` | Master academic CV. The only source of facts for anything drafted. | no |
 | `profile/voice.md` | How the candidate writes. Follow it for everything written in their name. | no |
 | `config/search.json` | Queries, boards, keyword weights, languages, country preferences. | no |
-| `data/` | `postings.json` (everything scanned), `tracker.csv`, `contacts.csv`, `letters.csv`, `history.csv` (every status change), `watch.json`, `ads/` (saved advert text), `deadlines.ics`. | no |
+| `data/` | `postings.json` (everything scanned), `tracker.csv`, `contacts.csv`, `letters.csv`, `history.csv` (every status change), `progress_synced.json` (dashboard clicks already in the tracker), `watch.json`, `ads/` (saved advert text), `deadlines.ics`. | no |
 | `reports/` | Evaluations, rankings, comparisons, people briefs, prospect lists. | no |
 | `output/<tid>-<slug>/` | Application packs. | no |
 | `documents/` | The candidate's source documents for setup. | no |
@@ -51,7 +51,7 @@ is missing or still the example, run `setup` first.
 - `python3 scripts/verify.py <draft or pack folder> [--also report advert]` flags anything in a draft not found in `profile/cv.md`, wording copied from the advert, unfinished marks, exceeded limits
 - `python3 scripts/fetch.py URL [--links]` a page as plain text
 - `python3 scripts/ops.py new|postings|show|audit|score|dismiss|track|add|set|submit|letter|letters|contact|contacts|list|due|ics|stats|calibrate|gaps` (`--help` explains each)
-- `python3 scripts/dashboard.py` writes `dashboard.html`; `python3 scripts/tui.py` is the same pipeline in the terminal (`--plain` to print it)
+- `python3 scripts/dashboard.py` brings in the clicks exported from the page (`~/Downloads/phd-progress*.json`: I applied, Save), then writes `dashboard.html`; `python3 scripts/tui.py` is the same pipeline in the terminal (`--plain` to print it)
 - `python3 scripts/batch.py [--top N] [--workers K] [--cli NAME] [--dry-run]` parallel headless workers, one position each; merges scores when all are done
 - `python3 scripts/mail.py draft <outreach.md>` unsent .eml draft; `python3 scripts/mail.py inbox <saved mail> [--apply]` replies to tracker updates
 - `python3 scripts/sync_agents.py [--check]` regenerates AGENTS.md, GEMINI.md and the other CLIs' files from `modes/`; run after adding a mode
@@ -59,7 +59,7 @@ is missing or still the example, run `setup` first.
 - `python3 scripts/make_docx.py file.md` Markdown to .docx (needs python-docx)
 
 `store.py`, `web.py`, `pages.py`, `matching.py`, `dates.py`, `places.py`, `advert.py`,
-`agenda.py`, `rubric.py`, `mdlite.py` and `boards/` are shared code, not commands.
+`agenda.py`, `progress.py`, `rubric.py`, `mdlite.py` and `boards/` are shared code, not commands.
 All file access goes through `store.py`, so scripts can run at the same time.
 
 ## Rules that always apply

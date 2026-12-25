@@ -3,6 +3,8 @@
 The routine check, short enough to run every few days or on a schedule.
 No input.
 
+0. If there may be an export from the dashboard's shortlist, run
+   `python3 scripts/dashboard.py` first and mention what it brought in.
 1. `python3 scripts/scan.py`, then `python3 scripts/watch.py` if there is a
    watch list, then `python3 scripts/enrich.py`.
    (Skip the browser-collected boards unless a browser tool is at hand.)

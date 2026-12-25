@@ -2,8 +2,8 @@
 # Your CV, eligibility facts and writing voice
 profile/*
 !profile/README.md
-# Your search settings (research themes, countries, languages)
-config/search.json
+# Your search settings (research themes, countries, languages), and any backup of them
+config/
 # Scanned postings, tracker, contacts, saved adverts, calendar
 data/
 # Evaluation reports, application packs, source documents
@@ -11,7 +11,24 @@ reports/
 output/
 documents/*
 !documents/README.md
+# The dashboard, copies of it, and the clicks exported from it
 dashboard.html
+/dashboard*.html
+phd-progress*.json
+# Documents, mail, calendars and tables, wherever they are saved
+*.pdf
+*.doc
+*.docx
+*.odt
+*.rtf
+*.eml
+*.msg
+*.mbox
+*.ics
+*.csv
+# Settings and notes for your own machine
+.claude/settings.local.json
+CLAUDE.local.md
 
 # ---- Local noise ----
 __pycache__/
@@ -19,5 +36,4 @@ __pycache__/
 .DS_Store
 .env
 .env.*
-*.docx
 ~$*

@@ -43,6 +43,11 @@ class AdvertSignals(unittest.TestCase):
         self.assertEqual(info["contacts"], ["prof.name@uni.example"])
         self.assertIn("Master", info["degree_line"])
 
+    def test_a_duty_is_not_the_degree_asked_for(self):
+        page = ("• Contribute to academic life by supervising MSc and Bachelor students in linguistics. "
+                "• A completed Master's degree in computational linguistics or a related field.")
+        self.assertRegex(advert.analyse(page)[1]["degree_line"], "^A completed Master")
+
     def test_self_funded_wording(self):
         self.assertIn("maybe-self-funded", advert.analyse("This is a self-funded PhD project.")[0])
 

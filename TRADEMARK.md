@@ -32,7 +32,7 @@ registered trademark.
 
 Give it its own name and keep this line in its README:
 
-> Based on [phd-hunter](https://github.com/Ishan-Roy/phd-hunter) by RoyIshan and contributors (MIT).
+> Based on [phd-hunter](https://github.com/Ishan-Roy/phd-hunter) by Ishan-Roy and contributors (MIT).
 
 ## Questions and reports
 
