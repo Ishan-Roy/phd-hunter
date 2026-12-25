@@ -7,6 +7,8 @@ status, so "the site is down" and "the site has no results" can be told apart.
 import subprocess
 import threading
 import time
+import urllib.parse
+import urllib.robotparser
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
@@ -65,3 +67,14 @@ def fetch(url, timeout=30, retries=1, agent=UA):
         if page.status == 429:
             _local.resting.add(host)
     return page
+
+
+def allowed(url):
+    """Does the site's robots.txt let scripts read this address? None when it cannot be told."""
+    parts = urllib.parse.urlsplit(url)
+    raw = fetch(f"{parts.scheme}://{parts.netloc}/robots.txt", retries=0)
+    if not raw.ok or "<html" in raw[:500].lower():
+        return True if getattr(raw, "status", 0) == 404 else None
+    rules = urllib.robotparser.RobotFileParser()
+    rules.parse(raw.splitlines())
+    return rules.can_fetch("phd-hunter", url)

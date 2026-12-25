@@ -15,6 +15,8 @@ Keys
   t              track the position   d           dismiss it
   r              reload from disk     q           quit
 
+Marks: ! blocked by a gate   * tracked   + new since you last ran `ops.py new`
+
 Standard library only (curses). Tracking and dismissing go through the same
 code as scripts/ops.py; nothing here sends or submits anything.
 """
@@ -69,7 +71,7 @@ def position_line(p, width):
     fit = f"{p['fit']:.1f}" if p.get("fit") else " - "
     d = days_left(p.get("deadline"))
     dl = "  --" if d is None else ("shut" if d < 0 else f"{d:3d}d")
-    mark = "!" if gated(p) else ("*" if p.get("status") == "tracked" else " ")
+    mark = "!" if gated(p) else {"tracked": "*", "new": "+"}.get(p.get("status"), " ")
     head = f"{mark}{fit:>4} {p.get('prefilter', 0):3d} {dl} {p.get('country', '')[:11]:11s} "
     return (head + f"{p.get('title', '')}  ·  {p.get('org', '')}")[:width]
 
@@ -118,7 +120,7 @@ def application_detail(r):
 def plain(width=118):
     postings, tracker, contacts, letters = load()
     pos = positions(postings)
-    print(f"POSITIONS ({len(pos)})   ! gate-blocked   * tracked\n  fit pre  due country     title · institution")
+    print(f"POSITIONS ({len(pos)})   ! gate-blocked   * tracked   + new since `ops.py new`\n  fit pre  due country     title · institution")
     for p in pos[:25]:
         print(position_line(p, width))
     print(f"\nAPPLICATIONS ({len(tracker)})")
@@ -216,7 +218,7 @@ def run(stdscr):
             postings, tracker, contacts, letters = load()
             msg = "Reloaded."
         elif key == ord("?"):
-            msg = "j/k move · 1-3 view · Enter details · / filter · s sort · g gates · o open · t track · d dismiss · r reload · q quit"
+            msg = "+ new · * tracked · ! blocked · j/k move · 1-3 view · Enter details · / filter · s sort · g gates · o open · t track · d dismiss · r reload · q quit"
         elif key == ord("/"):
             curses.echo()
             curses.curs_set(1)

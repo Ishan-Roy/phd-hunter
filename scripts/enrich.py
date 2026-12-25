@@ -122,7 +122,7 @@ def main():
                 bits.append(f"{label}: {str(p[key])[:70]}")
         when = p.get("deadline") or "no deadline"
         when += " (read from the advert" + (", day and month could be swapped)" if p.get("deadline_unclear") else ")") if p.get("deadline_from") == "advert" else ""
-        when = p.get("deadline_note") or when
+        when = f"CLOSED, the advert says: {p['closed']}" if p.get("closed") else p.get("deadline_note") or when
         print(f"          {p.get('org', '')[:36]} | {p['country']} | {when} | {'; '.join(bits) or 'no signals'}")
     if low:
         print(f"\n{len(low)} read and below {floor}: not about your themes, or not a doctoral post.")

@@ -1,6 +1,6 @@
 name: board health
 
-# Job boards change their pages. Once a week, fetch one page from every board
+# Job boards change their pages. Once a week, ask every board for its first page
 # and open (or update) an issue when a parser has stopped returning results.
 on:
   schedule:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   check:
-    if: github.repository == 'RoyIshan/phd-hunter'
+    if: ${{ !github.event.repository.fork }}  # not in forks, whatever the account is called
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

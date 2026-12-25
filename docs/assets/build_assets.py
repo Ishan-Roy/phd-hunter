@@ -142,7 +142,7 @@ def pipeline():
     W, H = 1200, 408
     nodes = [
         ("1", "/setup", "profile and voice", TEAL),
-        ("2", "/scan", "9 boards, parallel", TEAL),
+        ("2", "/scan", "25 boards, parallel", TEAL),
         ("3", "/rank", "short-form scores", BLU),
         ("4", "/evaluate", "gates, fit, people", BLU),
         ("5", "/outreach", "briefs and drafts", VIO),
@@ -171,10 +171,12 @@ def pipeline():
         )
     # side roads: (node index, label, caption, above?)
     side = [
-        (1, "/digest", "routine check", False),
+        (1, "/watch", "group pages you follow", False),
+        (2, "/digest", "routine check", False),
         (3, "/compare", "2 to 6, side by side", False),
         (4, "/prospect", "before an advert exists", True),
         (5, "/proposal", "from papers you read", False),
+        (6, "/offer", "ask before you answer", False),
         (7, "/inbox", "mail to tracker updates", False),
     ]
     for idx, lab, cap, above in side:
@@ -201,7 +203,7 @@ def pipeline():
     css = ".flow{animation:fl 1.4s linear infinite}@keyframes fl{to{stroke-dashoffset:-14}}"
     return svg(
         W, H, "The phd-hunter route",
-        "Eight stops: setup, scan, rank, evaluate, outreach, apply, interview, status. Side roads: digest, compare, prospect, proposal, inbox. Deciding, sending and submitting stay with the candidate.",
+        "Eight stops: setup, scan, rank, evaluate, outreach, apply, interview, status. Side roads: watch, digest, compare, prospect, proposal, offer, inbox. Deciding, sending and submitting stay with the candidate.",
         body, css, BG_DEF,
     )
 

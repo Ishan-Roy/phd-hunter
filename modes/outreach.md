@@ -45,6 +45,6 @@ their mail app (see `modes/inbox.md`). When the candidate says a message went
 out, set the contact to `sent` and put a follow-up date on the tracker row.
 When they paste a reply, summarise it, update the status, propose the next step.
 
-Etiquette: one message and one follow-up, then stop. Write early enough for an
+Etiquette: one message and one follow-up (`--status followed-up`), then stop. Write early enough for an
 answer before the deadline. Address people by title and surname unless their
 page signals otherwise. Match the country's formality (`reference/countries.md`).

@@ -12,8 +12,6 @@ import json
 import re
 import shutil
 import sys
-import urllib.parse
-import urllib.robotparser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,23 +29,12 @@ def note(level, what, hint=""):
     print(f"[{level}] {what}" + (f"\n       {hint}" if hint and level != OK else ""))
 
 
-def allowed(url):
-    """Does the site's robots.txt let scripts read this address? None when it cannot be told."""
-    parts = urllib.parse.urlsplit(url)
-    raw = web.fetch(f"{parts.scheme}://{parts.netloc}/robots.txt", retries=0)
-    if not raw.ok or "<html" in raw[:500].lower():
-        return True if getattr(raw, "status", 0) == 404 else None
-    rules = urllib.robotparser.RobotFileParser()
-    rules.parse(raw.splitlines())
-    return rules.can_fetch("phd-hunter", url)
-
-
 def check_board(name, cfg):
     """(level, text, hint) for one board: does it still return results, and may it be read?"""
     board, spec = BOARDS[name], cfg.get("sources", {}).get(name, {})
     if name == "euraxess" and spec.get("facets"):
         spec = {**spec, "facets": dict(list(spec["facets"].items())[:1])}  # one page is enough to know
-    robots = allowed(board.home)
+    robots = web.allowed(board.home)
     if robots is False:
         return WARN, f"board {name}: its robots.txt asks scripts not to read {board.home}", "Switch it off in config/search.json and open it in a browser instead."
     got = scan.run_board(name, {**spec, "pages": 1}, (cfg.get("queries") or ["phd"])[:1])

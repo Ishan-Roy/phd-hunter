@@ -176,6 +176,8 @@ def merge(old, new, today):
         changes.append(f"deadline moved {was} -> {now}")
         if old.get("status") == "expired" and now >= today:
             old["status"] = "new"
+        if now >= today:
+            old.pop("closed", None)
     for k in FILL:
         if new.get(k) and not old.get(k):
             old[k] = new[k]

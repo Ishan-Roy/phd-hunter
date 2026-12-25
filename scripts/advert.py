@@ -46,19 +46,41 @@ def doctoral_role(txt):
     return "yes" if leads else ("no" if marked or re.search(r"First Stage Researcher", txt) else "")
 
 
+MONTH = r"(?:January|February|March|April|May|June|July|August|September|October|November|December|spring|summer|autumn|fall|winter)"
+START_CUE = re.compile(
+    r"(?:start(?:ing)? date|(?:preferred|expected|earliest|planned) start\w*|start of (?:the )?(?:employment|position|contract|project)|(?:vacancy|position|contract|employment) start(?:s|ing)|"
+    r"starting (?:from|on|as of|in)|to start|commenc\w+|tilltr[aä]de|startdatum|stellenantritt|eintrittstermin|beginn(?:datum)?|ab dem|zum n[aä]chstm[oö]glichen)[^\n]{0,70}", re.I)
+
+
 def _start(txt):
-    cue = re.search(r"(?:start(?:ing)? date|(?:preferred|expected|earliest|planned) start\w*|start of (?:the )?(?:employment|position|contract|project)|starting (?:from|on|as of|in)|to start|commenc\w+|tilltr[aä]de|"
-                    r"startdatum|stellenantritt|eintrittstermin|beginn(?:datum)?|ab dem|zum n[aä]chstm[oö]glichen)[^\n]{0,70}", txt, re.I)
-    if not cue:
-        return ""
-    near = cue.group(0)
-    if re.search(r"as soon as possible|n[aä]chstm[oö]glich|zo spoedig mogelijk|sn[ao]rast|omg[aå]ende|enligt [oö]verenskommelse|by agreement|asap|immediately", near, re.I):
-        return "as soon as possible"
-    when = candidates(near)
-    if when:
-        return when[0][1].isoformat()
-    month = re.search(r"\b(?:early |mid-?|late )?(?:January|February|March|April|May|June|July|August|September|October|November|December|spring|summer|autumn|fall|winter)\s+20\d\d\b", near, re.I)
-    return month.group(0) if month else ""
+    """The first mention of a start that comes with a date, a month or "as soon as possible"."""
+    for cue in START_CUE.finditer(txt):
+        near = cue.group(0)
+        if re.search(r"as soon as possible|n[aä]chstm[oö]glich|zo spoedig mogelijk|sn[ao]rast|omg[aå]ende|enligt [oö]verenskommelse|by agreement|asap|immediately", near, re.I):
+            return "as soon as possible"
+        when = candidates(near)
+        if when:
+            _, date, other = when[0]
+            return (other if other and other.day == 1 else date).isoformat()  # 03/01 or 01/03: contracts begin on the first
+        month = re.search(rf"\b(?:early |mid-?|late )?{MONTH}(?:(?: or |[ /–-]+){MONTH})?\s+20\d\d\b", near, re.I)
+        if month:
+            return month.group(0)
+    return ""
+
+
+CLOSED = re.compile(
+    r"no longer (?:available|accepting|open)|position (?:has been|is) filled|vacancy (?:is|has been|has) (?:closed|expired|filled)|"
+    r"this (?:job|vacancy|position|advert\w*) (?:has expired|is closed|has closed|is no longer)|applications? (?:are|is) (?:now )?closed|"
+    r"deadline (?:has|is) (?:now )?(?:passed|expired|over)|job not found|page not found|404 not found|ad has expired|offer (?:has )?expired|"
+    r"stelle ist (?:nicht mehr|bereits)|nicht mehr verfügbar|bewerbungsfrist (?:ist )?abgelaufen|vacature is (?:gesloten|verlopen)|"
+    r"annonsen (?:är|er) (?:inte|ikke) längre|(?:sista ansökningsdag|ansökningstiden) har (?:passerat|gått ut)", re.I)
+NOT_YET = re.compile(r"\b(?:until|till|unless|once|after|when|if|as soon as|before|should|nachdem|wenn|sobald|bis|efter|när|når|zodra|nadat|totdat)\b[^.!?\n]*$", re.I)
+
+
+def closed(txt):
+    """The advert's own words that it is closed, or "". "Open until the position is filled" is not."""
+    head = txt[:6000]
+    return next((m.group(0) for m in CLOSED.finditer(head) if not NOT_YET.search(head[max(0, m.start() - 90):m.start()])), "")
 
 
 def _places(txt):
@@ -111,6 +133,8 @@ def analyse(txt, hidden=""):
         signals.append("suspicious-text")
 
     info["salary"] = _line(re.search(r"[^.\n]{0,90}(?:€\s?\d[\d.,]{2,}|\bEUR\s?\d[\d.,]{2,}|\b(?:NOK|SEK|DKK|CHF)\s?\d[\d ., ]{2,}|£\s?\d[\d,]{3,}|TV-?L\s?E?\s?13|E\s?13 TV-?L|scale P\b)[^.\n]{0,90}", txt), 200)
+    if info["salary"].count("(") > info["salary"].count(")"):  # cut off inside a remark
+        info["salary"] = info["salary"][:info["salary"].rindex("(")].strip()
     info["duration"] = _line(re.search(r"\b(?:(\d)|three|four|five)[- ]years?\b[^.\n]{0,40}|\b(36|48|60) months\b", txt, flags=re.I), 70)
     emails = []
     for e in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", txt):
@@ -135,6 +159,10 @@ def record(p, txt, hidden="", data=None, when=""):
     today, data = store.today().isoformat(), data or {}
     signals, info = analyse(txt, hidden)
     p["signals"], p["enriched"] = signals, when or today
+    p.pop("deadline_note", None)
+    p.pop("closed", None)
+    if closed(txt):
+        p["closed"] = closed(txt)
     for k in FIELDS:
         if info.get(k):
             p[k] = info[k]
@@ -147,11 +175,11 @@ def record(p, txt, hidden="", data=None, when=""):
         p.pop("deadline_unclear", None)
         if data.get("deadline"):
             p["deadline"], p["deadline_from"] = data["deadline"], "page"
-        elif stated >= today:
+        elif stated >= today or (stated and p.get("closed")):
             p["deadline"], p["deadline_from"] = stated, "advert"
             if unclear:
                 p["deadline_unclear"] = True
-        elif stated:  # a listed advert with a past date is usually a typo or an old text: do not call it expired
+        elif stated:  # still listed, with a past date: often a typo or last year's text, so it is not called closed
             p["deadline_note"] = f"the advert says {stated}, which has passed, but it is still listed: check"
     if not p.get("posted") and data.get("posted"):
         p["posted"] = data["posted"]

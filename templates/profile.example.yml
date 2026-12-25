@@ -52,8 +52,10 @@ research:
   methods_working: [statistics, Python, PyTorch]
   methods_gap: [formal semantics, large-scale distributed training]
 
-# Optional: change how much each rubric dimension counts (must sum to 100).
-# Defaults are in reference/rubric.md.
+# Optional: change how much each rubric dimension counts. All seven, adding up
+# to 100, for example:
+#   rubric_weights: {research: 35, methods: 15, eligibility: 15, supervisor: 15, funding: 10, odds: 5, place: 5}
+# Leave it empty for the defaults in reference/rubric.md.
 rubric_weights: {}
 
 narrative:

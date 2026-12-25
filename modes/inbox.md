@@ -25,9 +25,9 @@ Then, for every match:
 - Show a table: date, application (tracker id), what the email means, the
   sentence it rests on, and the proposed change.
 - Ask before changing anything. On a yes: `python3 scripts/mail.py inbox <path> --apply`
-  for route 1, or `python3 scripts/ops.py set <tid> status=...` per row;
+  for route 1, or `python3 scripts/ops.py set <tid> status=... --on <date of the email>` per row;
   for a contact's reply, `python3 scripts/ops.py contact ... --status replied`.
-- An offer is recorded as `offer`. Accepting or declining is the candidate's decision.
+- An offer is recorded as `offer`; suggest the `offer` mode. Accepting or declining is the candidate's decision.
 - An interview invitation: offer `interview <tid>` and add the date as
   `next_action` / `next_date`.
 - A request for documents: say exactly what is asked and by when.

@@ -129,6 +129,32 @@ class StillOpen(unittest.TestCase):
         self.assertEqual(alive.judge(self.PAD + "<p>This vacancy has expired.</p>", future)[0], "CLOSED")
         self.assertEqual(alive.judge("<title>Just a moment...</title>", future)[0], "unreadable")
 
+    def test_only_a_plain_statement_counts_as_closed(self):
+        for text in ("******Deadline has passed*******", "This vacancy is closed.", "Die Bewerbungsfrist ist abgelaufen."):
+            self.assertTrue(advert.closed(text), text)
+        for text in ("Open until the position is filled.", "After the application deadline has passed we will contact you.",
+                     "We review applications until the vacancy has been filled."):
+            self.assertFalse(advert.closed(text), text)
+
+    def test_a_closed_advert_leaves_the_list_and_a_past_date_alone_is_flagged(self):
+        shut = make("a", "PhD in linguistics")
+        advert.record(shut, "PhD position. Deadline has passed. The deadline for applications is 2 December 2025.")
+        shut2 = make("b", "PhD in phonology")
+        advert.record(shut2, "PhD position. This vacancy is closed.")
+        past = make("c", "PhD in syntax")
+        advert.record(past, "PhD position. The deadline for applications is 2 December 2025.")
+        store_ = {p["id"]: p for p in (shut, shut2, past)}
+        for p in store_.values():
+            p.update(status="new", deadline=p.get("deadline", "") if p is shut else "")
+        scan.rescore(store_, CFG)
+        self.assertEqual([p["status"] for p in store_.values()], ["expired", "expired", "new"])
+        self.assertIn("check-deadline", past["flags"])
+
+    def test_start_dates(self):
+        for text, start in (("Job vacancy starting: 03/01/2027 (MM-DD-YYYY)", "2027-03-01"), ("Intended starting date is February-March 2027.", "February-March 2027"),
+                            ("The start of the project was a success. Starting date: 1 May 2027", "2027-05-01"), ("Tillträde snarast", "as soon as possible")):
+            self.assertEqual(advert._start(text), start)
+
     def test_a_missing_page_is_closed_and_a_moved_deadline_is_reported(self):
         gone = web.Page("<h1>Oops</h1>")
         gone.status = 404

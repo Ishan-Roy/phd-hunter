@@ -158,6 +158,6 @@ def plain(raw):
     return read(raw).text
 
 
-def blocked(text):
+def blocked(text, shortest=900):
     """Is this a bot check or an empty shell rather than the page itself?"""
-    return len(text) < 900 or bool(re.search(r"just a moment|security verification|verify you are human|enable javascript|laster\.\.\.|loading\.\.\.", text[:400], re.I))
+    return len(text) < shortest or bool(re.search(r"just a moment|security verification|verify you are human|enable javascript|laster\.\.\.|loading\.\.\.", text[:400], re.I))

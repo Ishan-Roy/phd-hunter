@@ -65,7 +65,7 @@ def prefilter(p, cfg):
             for text, where, weight in ((title, "title", points), (blob, "", 1), (digest, "advert", 0.5)):  # only in the body: half
                 form = text and matching.find(term, text)
                 if form:
-                    foreign = f"as {form.rstrip('*')}" if form != name else ""
+                    foreign = f"as {form.replace('*', '')}" if form != name else ""
                     found.append((weight, name, ", ".join(filter(None, (where, foreign)))))
                     break
         found = sorted(found, key=lambda f: -f[0])[:PER_TIER]
@@ -86,9 +86,9 @@ def prefilter(p, cfg):
             score -= 40
 
     days = store.days_left(p.get("deadline"))
-    if days is None:
-        flags.append("no-deadline-listed")
-    elif days < 0:
+    if days is None and not p.get("closed"):
+        flags.append("check-deadline" if p.get("deadline_note") else "no-deadline-listed")
+    elif p.get("closed") or days < 0:
         flags.append("expired")
     elif days <= cfg.get("urgent_days", 10):
         flags.append(f"urgent-{days}d")

@@ -1,7 +1,7 @@
 ---
 name: phd-hunter
-description: PhD hunter for Europe. Finds funded doctoral positions across European academic job boards, evaluates and ranks them against the candidate's own profile, researches supervisors and newly funded projects, drafts tailored CVs, letters, research proposals and outreach emails, prepares interviews and tracks applications. Use when the user asks to find, scan, evaluate, rank, compare or apply to PhD or doctoral positions, to find or contact potential supervisors, to check deadlines or application status, or pastes a PhD advert or its URL.
-argument-hint: "[setup | scan | evaluate <url|id> | rank | compare <ids> | apply <id> | proposal <id> | outreach <id|name> | prospect <topic> | interview <tid> | status | inbox | digest]"
+description: PhD hunter for Europe. Finds funded doctoral positions across European academic job boards, evaluates and ranks them against the candidate's own profile, researches supervisors and newly funded projects, drafts tailored CVs, letters, research proposals and outreach emails, prepares interviews and offers, and tracks applications. Use when the user asks to find, scan, evaluate, rank, compare or apply to PhD or doctoral positions, to find or contact potential supervisors, to check deadlines or application status, or pastes a PhD advert or its URL.
+argument-hint: "[setup | scan | evaluate <url|id> | rank | compare <ids> | apply <id> | proposal <id> | outreach <id|name> | prospect <topic> | watch [url] | interview <tid> | offer <tid> | status | inbox | digest]"
 ---
 
 # phd-hunter
@@ -24,13 +24,15 @@ Take the first word of the input as the mode, the rest as that mode's input.
 | `proposal` | `modes/proposal.md` |
 | `outreach` | `modes/outreach.md` |
 | `prospect` | `modes/prospect.md` |
+| `watch` | `modes/watch.md` |
 | `interview` | `modes/interview.md` |
+| `offer`, or a pasted offer letter or contract | `modes/offer.md` |
 | `status`, `tracker`, `deadlines` | `modes/status.md` |
 | `inbox`, or pasted email from an institution | `modes/inbox.md` |
 | `digest`, or nothing at all once set up | `modes/digest.md` |
 
 Read the mode file, then follow it. Plain-language requests map the same way
-("what's new?" is digest, "who should I email about X?" is outreach or prospect).
+("what's new?" is digest, "keep an eye on this group" is watch, "who should I email about X?" is outreach or prospect).
 
 ## First run
 

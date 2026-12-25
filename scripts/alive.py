@@ -17,15 +17,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import advert  # noqa: E402
 import pages  # noqa: E402
 import store  # noqa: E402
 from boards import advert_html  # noqa: E402
 from dates import find_deadline  # noqa: E402
-
-CLOSED = (r"no longer (?:available|accepting|open)|position (?:has been|is) filled|vacancy (?:is|has been|has) (?:closed|expired|filled)|"
-          r"this (?:job|vacancy|position|advert\w*) (?:has expired|is closed|has closed|is no longer)|applications? (?:are|is) (?:now )?closed|"
-          r"deadline has passed|job not found|page not found|404 not found|ad has expired|offer (?:has )?expired|"
-          r"stelle ist (?:nicht mehr|bereits)|nicht mehr verfügbar|vacature is (?:gesloten|verlopen)|annonsen (?:är|er) (?:inte|ikke) längre|sista ansökningsdag har passerat")
 
 
 def judge(raw, known_deadline):
@@ -33,9 +29,9 @@ def judge(raw, known_deadline):
     if getattr(raw, "status", 200) in (404, 410):
         return "CLOSED", f"the page is gone (HTTP {raw.status})"
     page = pages.read(raw)
-    gone = re.search(CLOSED, page.text[:6000], flags=re.I)
+    gone = advert.closed(page.text)
     if gone:
-        return "CLOSED", gone.group(0)
+        return "CLOSED", gone
     if pages.blocked(page.text):
         return "unreadable", "open it in a browser"
     found = page.data.get("deadline") or find_deadline(page.text)[0]

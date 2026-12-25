@@ -10,8 +10,8 @@ plain Markdown instructions, no build step.
   `config/search.json`, `data/`, `reports/`, `output/` and `documents/` are
   git-ignored; keep it that way. Run `python3 -m unittest discover tests`
   before you push: one test fails if a personal file is tracked.
-- **Read-only and polite.** Parsers fetch public listing pages, sequentially
-  per site, with a pause. Do not add anything that logs in, posts, or gets
+- **Read-only and polite.** Parsers fetch public listing pages, one at a
+  time per site, with a pause, and only where `robots.txt` allows it. Do not add anything that logs in, posts, or gets
   around a bot check, CAPTCHA or rate limit.
 - **Human in the loop.** Nothing may send an email or submit an application.
 - **Standard library only** in `scripts/` (optional extras must degrade
@@ -19,11 +19,11 @@ plain Markdown instructions, no build step.
 
 ## Good first contributions
 
-- A parser for another board or university portal: [docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md)
+- Another board or university portal: [docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md)
 - A fix when a board changes its page (the scan and `doctor.py --online` report which)
 - Corrections and sources for `reference/countries.md`
 - More EURAXESS field IDs in `reference/euraxess-fields.json`
-- Language patterns in `scripts/enrich.py` (with a test case in `tests/`)
+- Language patterns in `scripts/advert.py` and research terms in `reference/terms.json` (with a test case in `tests/`)
 - Translations or field-specific variants of the files in `modes/`
 - Reports (and fixes) from running it in an agent CLI other than Claude Code
 

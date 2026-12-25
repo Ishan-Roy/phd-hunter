@@ -12,7 +12,7 @@ registered trademark.
 
 - **Fork the repository** and contribute back through pull requests.
 - **Say that you use it**, or that your project is *based on* or *a fork of*
-  phd-hunter, with a link to <https://github.com/RoyIshan/phd-hunter>.
+  phd-hunter, with a link to <https://github.com/Ishan-Roy/phd-hunter>.
 - **Redistribute it unmodified**, under its own name, with the licence and notice intact.
 - **Write about it**, review it and teach with it.
 - **Keep the name on a fork** while it stays a working fork you intend to merge
@@ -32,7 +32,7 @@ registered trademark.
 
 Give it its own name and keep this line in its README:
 
-> Based on [phd-hunter](https://github.com/RoyIshan/phd-hunter) by RoyIshan and contributors (MIT).
+> Based on [phd-hunter](https://github.com/Ishan-Roy/phd-hunter) by RoyIshan and contributors (MIT).
 
 ## Questions and reports
 
