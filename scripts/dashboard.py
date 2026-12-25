@@ -26,19 +26,15 @@ FIELDS = ("id", "title", "org", "country", "deadline", "deadline_unclear", "dead
 AHEAD = 60  # days on the timeline
 
 
-def main():
-    done, problems = progress.import_clicks()
-    for line in done:
-        print(f"From the page: {line}")
-    for line in problems:
-        print(f"  ! {line}")
+def write(trial=False):
+    """Put the stored data into the page and return its path. `trial` marks the page scripts/find.py makes."""
     postings, floor = store.load_postings(), store.read_json(store.CONFIG, {}).get("min_score_to_keep", 15)
     tracker, contacts, letters = store.read_csv(store.TRACKER), store.contacts(), store.read_csv(store.LETTERS)
     shown = [{k: p[k] for k in FIELDS if p.get(k)} for p in postings.values()
              if p.get("status") in ("new", "seen", "evaluated", "tracked") and (p.get("prefilter", 0) >= floor or p.get("fit"))]
     log = store.read_json(store.SCAN_LOG, [])
     data = {
-        "today": store.today().isoformat(), "stored": len(postings), "ahead": AHEAD, "postings": shown, "tracker": tracker,
+        "today": store.today().isoformat(), "trial": trial, "stored": len(postings), "ahead": AHEAD, "postings": shown, "tracker": tracker,
         "contacts": contacts, "letters": letters, "synced": progress.synced()[-2000:],
         "scan": log[-1] if log else None, "kept": Counter(p.get("source", "") for p in postings.values()),
         "due": [dict(zip(("days", "kind", "who", "what", "url"), item)) for item in agenda.due_items(tracker, contacts, letters, postings, AHEAD)],
@@ -48,6 +44,16 @@ def main():
     out = store.ROOT / "dashboard.html"
     store.write_atomic(out, page)
     print(f"Wrote {out.name}: {len(shown)} positions, {len(tracker)} tracked, {len(contacts)} contacts.")
+    return out
+
+
+def main():
+    done, problems = progress.import_clicks()
+    for line in done:
+        print(f"From the page: {line}")
+    for line in problems:
+        print(f"  ! {line}")
+    write()
 
 
 if __name__ == "__main__":

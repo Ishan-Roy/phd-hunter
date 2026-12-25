@@ -327,7 +327,7 @@ const signals = p => (p.signals || []).filter(s => !/^lang-required|^msca$/.test
 // Clicks on the shortlist. A page on disk cannot write files, so they live in this browser and are laid over the
 // tracker on every load, until dashboard.py has read an export of them and lists their ids in D.synced.
 // Passing is only a note in this browser: it changes no data and is not exported.
-const KEY = "phd-hunter-clicks", SYNCED = new Set(D.synced), ROWS = JSON.stringify(D.tracker);
+const KEY = D.trial ? "phd-hunter-clicks-trial" : "phd-hunter-clicks", SYNCED = new Set(D.synced), ROWS = JSON.stringify(D.tracker);
 const load = () => { let c = null; try { c = JSON.parse(localStorage.getItem(KEY)); } catch {}
   c = c && typeof c === "object" ? c : {}; const list = v => Array.isArray(v) ? v : [];
   return {browser: c.browser || Math.random().toString(36).slice(2), changes: list(c.changes).filter(x => x && !SYNCED.has(x.id)), exported: list(c.exported).filter(id => !SYNCED.has(id)), passed: c.passed && typeof c.passed === "object" ? c.passed : {}}; };
@@ -523,7 +523,7 @@ function drawDetail() {
     <h4>Can you apply?</h4><p class="small">${no ? `${count(no, "thing", "things")} probably ${no === 1 ? "rules" : "rule"} you out.` : look ? `${count(look, "thing", "things")} to check.` : p.fit ? "The evaluation found nothing that rules you out." : !p.enriched ? "The advert has not been read yet." : cs.length ? "Nothing found that rules you out." : "The advert names no requirement that a script could recognise."} ${p.enriched ? "Read from the advert by a script: confirm it there." : ""}</p>
     ${cs.length ? `<ul class="checks">${cs.map(([name, k, text]) => `<li>${icon(k)}<b>${esc(name)}</b><span>${esc(text)}</span></li>`).join("")}</ul>` : ""}
     <div class="pair">${send.length ? `<div><h4>What to send</h4><p>${esc(upper(and(send)))}, besides the usual documents.</p></div>` : ""}${terms.length ? `<div><h4>Conditions</h4><p>${terms.map(esc).join("<br>")}</p></div>` : ""}${(p.contacts || []).length ? `<div><h4>Addresses in the advert</h4><p>${p.contacts.map(esc).join("<br>")}</p></div>` : ""}</div>
-    <h4>Next step</h4><p class="small">${p.fit && (p.fit < 3.5 || no) ? `The evaluation says to skip this one.${p.report ? ` The reasons are in ${esc(p.report)}.` : ""} You can still apply if you disagree.` : p.fit ? `Write the application with <code>/phd-hunter apply ${esc(p.id)}</code>.${p.report ? ` The report is in ${esc(p.report)}.` : ""}` : `For a full look at the group and your odds: <code>/phd-hunter evaluate ${esc(p.id)}</code>.`}</p>
+    <h4>Next step</h4><p class="small">${p.fit && (p.fit < 3.5 || no) ? `The evaluation says to skip this one.${p.report ? ` The reasons are in ${esc(p.report)}.` : ""} You can still apply if you disagree.` : p.fit ? `Write the application with <code>/phd-hunter apply ${esc(p.id)}</code>.${p.report ? ` The report is in ${esc(p.report)}.` : ""}` : `For a full look at the group and your odds: <code>/phd-hunter evaluate ${esc(D.trial ? p.url : p.id)}</code>.`}</p>
     <p class="small keys"><span><kbd>J</kbd> <kbd>K</kbd> move</span><span><kbd>O</kbd> open</span><span><kbd>A</kbd> applied</span><span><kbd>S</kbd> save</span><span><kbd>X</kbd> pass</span><span><kbd>U</kbd> undo</span></p></div>`;
   if (box.dataset.id !== p.id) box.scrollTop = 0; box.dataset.id = p.id;
   const b = (act, name) => `<button class="btn" type="button" data-act="${act}">${name}</button>`, gone = r && SENT.includes(r.status);
