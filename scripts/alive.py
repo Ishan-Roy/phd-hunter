@@ -5,41 +5,44 @@
     python3 scripts/alive.py --min-fit 3.0
 
 Re-fetches each advert and reports: open, closed (page gone or says so),
-deadline passed, or unreadable (the site needs a browser).
+deadline passed, or unreadable (the site needs a browser). It also says when
+the advert now gives another deadline than the one on record.
 Run it before spending an evening on an application. Read-only; it changes
 nothing except marking postings whose page is clearly gone as expired.
 """
 import argparse
-import csv
-import datetime as dt
-import json
-import re
+import concurrent.futures
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import enrich  # noqa: E402
-import scan  # noqa: E402
-
-CLOSED = (r"no longer (?:available|accepting|open)|position (?:has been|is) filled|vacancy (?:is|has been|has) (?:closed|expired|filled)|"
-          r"this (?:job|vacancy|position|advert\w*) (?:has expired|is closed|has closed|is no longer)|applications? (?:are|is) (?:now )?closed|"
-          r"deadline has passed|job not found|page not found|404 not found|ad has expired|offer (?:has )?expired")
+import advert  # noqa: E402
+import pages  # noqa: E402
+import store  # noqa: E402
+from boards import advert_html  # noqa: E402
+from dates import find_deadline  # noqa: E402
 
 
 def judge(raw, known_deadline):
-    txt = enrich.page_text(raw)
-    if len(txt) < 900 or re.search(r"just a moment|security verification|enable javascript|laster\.\.\.", txt[:400], flags=re.I):
+    """(verdict, detail) for the HTML of an advert page."""
+    if getattr(raw, "status", 200) in (404, 410):
+        return "CLOSED", f"the page is gone (HTTP {raw.status})"
+    page = pages.read(raw)
+    gone = advert.closed(page.text)
+    if gone:
+        return "CLOSED", gone
+    if pages.blocked(page.text):
         return "unreadable", "open it in a browser"
-    if re.search(CLOSED, txt[:6000], flags=re.I):
-        return "CLOSED", re.search(CLOSED, txt[:6000], flags=re.I).group(0)
-    deadline = known_deadline
-    if not deadline:  # only guess from the page when nothing is on record
-        m = re.search(r"(?:application deadline|deadline|closing date|closes on|apply by)\W{0,5}([^\n]{0,40})", txt, flags=re.I)
-        deadline = scan.parse_date(m.group(1)) if m else ""
-    if deadline and deadline < scan.TODAY.isoformat():
+    found = page.data.get("deadline") or find_deadline(page.text)[0]
+    today = store.today().isoformat()
+    if known_deadline and found and found > known_deadline and found >= today:
+        return "open", f"the advert now says {found} (on record: {known_deadline}). Update the deadline"
+    if known_deadline and found and today <= found < known_deadline:
+        return "open", f"CAREFUL: the advert says {found}, earlier than the {known_deadline} on record. Check it"
+    deadline = known_deadline or found
+    if deadline and deadline < today:
         return "DEADLINE PASSED", deadline
-    days = (dt.date.fromisoformat(deadline) - scan.TODAY).days if deadline else None
-    return "open", f"{days} days left" if days is not None else "no deadline found"
+    return "open", f"{store.days_left(deadline)} days left" if deadline else "no deadline found"
 
 
 def main():
@@ -47,28 +50,32 @@ def main():
     ap.add_argument("--min-fit", type=float, default=3.5)
     a = ap.parse_args()
 
-    store = scan.load_store()
     items = {}
-    tracker = scan.ROOT / "data" / "tracker.csv"
-    if tracker.exists():
-        with tracker.open(newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                if r["status"] in ("discovered", "evaluated", "shortlisted", "contacted", "drafting") and r.get("url"):
-                    items[r["url"]] = (r["tid"], f"{r['institution']}: {r['position']}", r.get("deadline", ""), None)
-    for pid, p in store.items():
+    for r in store.read_csv(store.TRACKER):
+        if r["status"] in store.OPEN and r.get("url"):
+            items[r["url"]] = (r["tid"], f"{r['institution']}: {r['position']}", r.get("deadline", ""), None)
+    for pid, p in store.load_postings().items():
         if (p.get("fit") or 0) >= a.min_fit and p.get("status") in ("evaluated", "tracked") and p["url"] not in items:
             items[p["url"]] = (pid, f"{p.get('org', '')}: {p['title']}", p.get("deadline", ""), pid)
     if not items:
         sys.exit("Nothing to check yet: track or score some positions first.")
 
-    changed = False
-    for url, (label, name, deadline, pid) in items.items():
-        verdict, detail = judge(scan.fetch(url, timeout=35), deadline)
+    by_site = {}
+    for url in items:
+        by_site.setdefault(url.split("/")[2] if url.count("/") >= 2 else "", []).append(url)
+    verdicts = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(by_site))) as pool:
+        for got in pool.map(lambda urls: [(u, judge(advert_html(u), items[u][2])) for u in urls], by_site.values()):
+            verdicts.update(got)
+    for url, (label, name, _, _) in items.items():
+        verdict, detail = verdicts[url]
         print(f"{verdict:16s} {label:28s} {name[:60]}\n{'':16s} {detail}")
-        if verdict == "CLOSED" and pid:
-            store[pid]["status"], changed = "expired", True
-    if changed:
-        scan.STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False))
+    closed = [items[u][3] for u, v in verdicts.items() if v[0] == "CLOSED" and items[u][3]]
+    if closed:
+        with store.edit_postings() as postings:
+            for pid in closed:
+                if pid in postings:
+                    postings[pid]["status"] = "expired"
 
 
 if __name__ == "__main__":

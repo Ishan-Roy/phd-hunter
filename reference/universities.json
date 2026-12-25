@@ -1,0 +1,25 @@
+{
+  "_comment": "University portals that run on a shared system, one line each. Add yours: `system` is varbi (Swedish universities, <site>.varbi.com) or successfactors (the address has /search/?q= and job links like /job/City-Title/123456789/). For successfactors, `columns` maps deadline, posted, city, field and category to the class of the table cell that holds it, and `queries` are the words to search for. Then run: python3 scripts/scan.py --source <key>. To skip one, set \"sources\": {\"<key>\": {\"enabled\": false}} in config/search.json; to skip all, \"universities\": {\"enabled\": false}.",
+
+  "lund":       {"system": "varbi", "site": "lu",   "name": "Lund University", "country": "Sweden", "city": "Lund"},
+  "uppsala":    {"system": "varbi", "site": "uu",   "name": "Uppsala University", "country": "Sweden", "city": "Uppsala"},
+  "stockholm":  {"system": "varbi", "site": "su",   "name": "Stockholm University", "country": "Sweden", "city": "Stockholm"},
+  "karolinska": {"system": "varbi", "site": "ki",   "name": "Karolinska Institutet", "country": "Sweden", "city": "Stockholm"},
+  "umea":       {"system": "varbi", "site": "umu",  "name": "Umeå University", "country": "Sweden", "city": "Umeå"},
+  "karlstad":   {"system": "varbi", "site": "kau",  "name": "Karlstad University", "country": "Sweden", "city": "Karlstad"},
+  "halmstad":   {"system": "varbi", "site": "hh",   "name": "Halmstad University", "country": "Sweden", "city": "Halmstad"},
+  "midsweden":  {"system": "varbi", "site": "miun", "name": "Mid Sweden University", "country": "Sweden", "city": "Sundsvall"},
+
+  "epfl":     {"system": "successfactors", "site": "careers.epfl.ch", "name": "EPFL", "country": "Switzerland", "city": "Lausanne",
+               "queries": ["phd", "doctoral"], "columns": {"city": "colShifttype", "category": "colDepartment"}},
+  "vienna":   {"system": "successfactors", "site": "jobs.univie.ac.at", "name": "University of Vienna", "country": "Austria", "city": "Vienna",
+               "queries": ["praedoc", "phd"], "columns": {"field": "colFacility", "category": "colDepartment", "posted": "colDate"}},
+  "tudelft":  {"system": "successfactors", "site": "careers.tudelft.nl", "name": "Delft University of Technology", "country": "Netherlands", "city": "Delft",
+               "queries": ["phd", "doctoral"], "columns": {"deadline": "colShifttype", "field": "colFacility"}},
+  "helsinki": {"system": "successfactors", "site": "jobs.helsinki.fi", "name": "University of Helsinki", "country": "Finland", "city": "Helsinki",
+               "queries": ["doctoral", "phd"], "columns": {"posted": "colDate"}},
+  "ghent":    {"system": "successfactors", "site": "jobs.ugent.be", "name": "Ghent University", "country": "Belgium", "city": "Ghent",
+               "queries": ["phd", "doctoral", "doctoraat"], "columns": {"field": "colFacility", "city": "colLocation"}},
+  "vub":      {"system": "successfactors", "site": "jobs.vub.be", "name": "Vrije Universiteit Brussel", "country": "Belgium", "city": "Brussels",
+               "queries": ["phd", "doctoraat"], "columns": {"field": "colFacility", "city": "colLocation"}}
+}

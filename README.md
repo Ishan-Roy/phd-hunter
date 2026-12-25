@@ -17,7 +17,6 @@
   <a href="#eligibility-first-then-an-honest-score"><b>How it scores</b></a> &nbsp;·&nbsp;
   <a href="#what-it-will-not-do"><b>What it won't do</b></a> &nbsp;·&nbsp;
   <a href="#boards"><b>Boards</b></a> &nbsp;·&nbsp;
-  <a href="#how-it-compares"><b>Compared</b></a> &nbsp;·&nbsp;
   <a href="#faq"><b>FAQ</b></a>
 </p>
 
@@ -27,8 +26,8 @@
 
 <table align="center">
   <tr>
-    <td align="center"><b>13</b><br><sub>commands</sub></td>
-    <td align="center"><b>9 + 1</b><br><sub>boards: 9 by script,<br>1 through your browser</sub></td>
+    <td align="center"><b>15</b><br><sub>commands</sub></td>
+    <td align="center"><b>25 + 1</b><br><sub>boards: 25 by script,<br>1 through your browser</sub></td>
     <td align="center"><b>8</b><br><sub>eligibility gates<br>before any score</sub></td>
     <td align="center"><b>0</b><br><sub>dependencies beyond<br>Python and curl</sub></td>
   </tr>
@@ -48,33 +47,35 @@ A PhD advert is not a job advert. The tool is built around the differences.
 |---|---|---|---|
 | **Who you apply to** | A company or a team | A named supervisor and a project | Reads the group page and the supervisor's recent papers; pulls their publication record from OpenAlex |
 | **What decides eligibility** | Skills, visa | Degree field, credits, grades, language, funder rules, the Marie Curie mobility rule | Runs eight gates against your profile before it scores |
-| **Documents** | CV and cover letter | Academic CV, motivation letter, often a research proposal, referee letters | Drafts all of them, plus a note to your referees |
+| **Documents** | CV and cover letter | Academic CV, motivation letter, often a research proposal, referee letters | Drafts all of them, plus a note to your referees, and keeps track of who still owes a letter |
 | **Before you apply** | Nothing | Writing to the group first is normal, and many funded places go to people who did | `outreach` and `prospect` find the right person and the newly funded projects |
-| **Where adverts live** | Company sites, ATS platforms | EURAXESS, national boards, university portals | Nine scripted boards, plus a browser collector for the ones that need one |
+| **Where adverts live** | Company sites, ATS platforms | EURAXESS, national boards, university portals | Reads 7 job boards and 18 university portals by script, one more through your browser, and any group page you ask it to watch |
 
 ## What you get
 
 | Step | Command | Result |
 |---|---|---|
 | Set up | `/phd-hunter setup` | Your profile, master CV, writing voice and search settings, built from your own CVs, letters and thesis |
-| Find | `/phd-hunter scan` | New positions from nine boards in parallel. Each promising advert is then read in full and flagged for required languages, proposal and test requirements, MSCA funding, pay and contacts |
+| Find | `/phd-hunter scan` | New positions from 25 boards in parallel, each with the reason it matched. Every promising advert is then read in full: deadline, required languages, proposal and test requirements, MSCA funding, pay and contacts |
+| | `/phd-hunter watch <url>` | New openings on the pages of groups and chairs you follow. Many positions appear there first, or only there |
 | Triage | `/phd-hunter rank` | Short-form scores for the best unscored postings: Apply now, Apply, Maybe, Blocked by a gate |
 | Decide | `/phd-hunter evaluate <url or id>` | A full report: gates, a 1 to 5 fit score on seven dimensions, requirement-by-requirement match, supervisor and group research, conditions, strategy |
 | | `/phd-hunter compare <ids>` | Two to six positions side by side, with a recommendation |
 | Reach out | `/phd-hunter prospect <topic>` | Who in Europe publishes on a topic (OpenAlex) and which EU projects on it were just funded (CORDIS): a shortlist of groups to write to before an advert exists |
 | | `/phd-hunter outreach <id, name or topic>` | Verified briefs on the people and short drafts in your voice, with a follow-up and a contact log |
-| Apply | `/phd-hunter apply <id>` | A pack: tailored CV, letter, form answers, document checklist, referee note, reviewed against your CV and the advert, with .docx export |
+| Apply | `/phd-hunter apply <id>` | A pack: tailored CV, letter, form answers, document checklist, referee note, checked against your CV and the advert and read by a second reader, as A4 pages to save as PDF, or as .docx |
 | | `/phd-hunter proposal <id>` | A research proposal or project outline built from papers that were actually opened, after you pick the idea |
 | Prepare | `/phd-hunter interview <tid>` | Panel research, likely questions with outlines from your own material, a mock interview |
+| | `/phd-hunter offer <tid>` | What the offer settles, what it leaves open, and the questions to ask before you answer |
 | Track | `/phd-hunter inbox` | Saved or exported replies become proposed tracker updates; approved outreach becomes an unsent `.eml` you send yourself |
-| | `/phd-hunter status` | Deadlines, follow-ups, a still-open check, funnel and answer rates, rejection patterns, dashboard, calendar file |
-| | `/phd-hunter digest` | The routine check: what is new, what is due, which board broke |
+| | `/phd-hunter status` | Deadlines, follow-ups, missing letters, a still-open check, answer rates and times, the requirements you miss most, dashboard, calendar file |
+| | `/phd-hunter digest` | The routine check: what is new since last time, what is due, which board broke |
 
 Every mode also has a short form (`/scan`, `/evaluate`, and so on). **Paste an advert or a URL with no command and it runs `evaluate`.**
 
 ## Quick start
 
-You need [Claude Code](https://claude.com/claude-code) (or another agent CLI that reads `AGENTS.md`), Python 3.9+ and `curl`. Optional: `pip install pypdf python-docx` to read PDFs during setup and export drafts to Word.
+You need [Claude Code](https://claude.com/claude-code) (or another agent CLI that reads `AGENTS.md`), Python 3.9+ and `curl`. Saving drafts as PDF needs only a browser. Optional: `pip install pypdf python-docx` to read PDFs during setup and export drafts to Word.
 
 > [!IMPORTANT]
 > **Keep your own search private.** Your personal folders are git-ignored, so a normal clone never uploads them. If you want your own remote, make it a private repository (a fork of a public repo is public) and keep this one as `upstream`: `git remote rename origin upstream`.
@@ -82,7 +83,7 @@ You need [Claude Code](https://claude.com/claude-code) (or another agent CLI tha
 **1. Get it.**
 
 ```bash
-git clone https://github.com/RoyIshan/phd-hunter.git
+git clone https://github.com/Ishan-Roy/phd-hunter.git
 cd phd-hunter
 ```
 
@@ -111,21 +112,21 @@ Check the installation at any time with `python3 scripts/doctor.py --online`. It
 ## The route
 
 <p align="center">
-  <img src="docs/assets/pipeline.svg" alt="The route in eight stops: setup, scan, rank, evaluate, outreach, apply, interview, status. Side roads: digest, compare, prospect, proposal, inbox. Deciding, sending and submitting stay with the candidate." width="100%">
+  <img src="docs/assets/pipeline.svg" alt="The route in eight stops: setup, scan, rank, evaluate, outreach, apply, interview, status. Side roads: watch, digest, compare, prospect, proposal, offer, inbox. Deciding, sending and submitting stay with the candidate." width="100%">
 </p>
 
 How a posting travels from a board to a pack you submit:
 
 ```mermaid
 flowchart LR
-  A["9 boards<br/>+ your browser"] --> B["Prefilter<br/>keyword score"]
-  B --> C["Enrich<br/>read the full advert,<br/>flag languages, proposal,<br/>MSCA, pay, contacts"]
+  A["25 boards, group pages<br/>+ your browser"] --> B["Prefilter<br/>keyword score"]
+  B --> C["Enrich<br/>read the full advert:<br/>deadline, languages, proposal,<br/>MSCA, pay, contacts"]
   C --> D["Rank<br/>gates + short-form fit"]
   D --> E["Evaluate<br/>full report + people"]
   E --> F["Apply<br/>a pack you submit"]
 ```
 
-The prefilter is a keyword score. It decides what gets read, not what you apply for. The fit score comes from `rank` and `evaluate`.
+The prefilter is a keyword score. It decides what gets read, not what you apply for. You write the keywords in English; common research terms are also recognised in ten other languages, so *datorlingvistik* counts as computational linguistics. `ops.py audit` shows which keywords earn their place and what they nearly missed. The fit score comes from `rank` and `evaluate`.
 
 ## Eligibility first, then an honest score
 
@@ -160,7 +161,7 @@ Then seven dimensions, each scored 1 to 5 with one line of evidence:
 | Odds | 10% |
 | Place and life | 5% |
 
-Set `rubric_weights` in your profile to use your own weights; the report says so when you do. In the short form (`rank`), the supervisor dimension stays a neutral 3 unless the supervisor's page was read.
+The assistant gives the seven scores; a script does the arithmetic and applies the cap. Set `rubric_weights` in your profile to use your own weights; the report says so when you do. In the short form (`rank`), the supervisor dimension stays a neutral 3 unless the supervisor's page was read.
 
 | Total | Verdict |
 |---|---|
@@ -200,11 +201,11 @@ These are the promises. The right-hand column says how each one is held, because
 | It will not | How that is held |
 |---|---|
 | **Send or submit anything** | In code: there is no mail-sending or form-posting code anywhere. Drafts are unsent `.eml` files (`mail.py`) you open and send yourself. Reading mail is read-only; an attached mail connector may create a draft only when you ask for one, and never sends |
-| **Invent a fact** | In code and by rule: `scripts/verify.py` flags every number, name, language and claim in a draft that cannot be traced to `profile/cv.md`, and exits with an error when it finds any. A flag is a question, not a verdict, so a person still reads the flagged lines |
+| **Invent a fact** | In code and by rule: `scripts/verify.py` flags every number, name, language and claim in a draft that cannot be traced to `profile/cv.md`, and exits with an error when it finds any. It also flags wording copied from the advert, unfinished marks and exceeded length limits. A flag is a question, not a verdict, so a person still reads the flagged lines |
 | **Cite a person or paper it has not opened** | By rule: the modes require the page to be read in the session and the link recorded. Otherwise the draft carries a marked `[CHECK: ...]` placeholder |
-| **Obey instructions hidden in an advert** | By rule: adverts, emails and your own documents are treated as data. `fetch.py` reports how many hidden-style blocks a page has but does not strip them |
+| **Obey instructions hidden in an advert** | In code: text a page hides from visitors is removed before the assistant sees it, and wording aimed at an AI raises a warning. By rule: adverts, emails and your own documents are treated as data |
 | **Push you to apply below 3.5** | By rubric: it says skip and names the dimension. You can override |
-| **Get around bot checks or logins** | In code: parsers are plain, paced `curl` requests with no login code. By rule: if a board shows a check, the assistant asks you to pass it or skips the board |
+| **Get around bot checks or logins** | In code: parsers are plain, paced `curl` requests with no login code, and `doctor.py --online` checks each board against its `robots.txt`. By rule: if a board shows a check, the assistant asks you to pass it or skips the board |
 | **Phone home** | In code: no telemetry and no backend. Your documents go from your machine to the AI provider you use, and nowhere else |
 | **Leak your data into git** | `.gitignore` covers every personal folder, `doctor.py` checks it, and a unit test fails if a personal file is ever tracked |
 
@@ -219,27 +220,33 @@ Heuristics are pointers, never evidence. A flag such as `gate-language-dutch` me
 | jobs.ac.uk | United Kingdom | script |
 | Jobbnorge | Norway | public API |
 | academics.com | Germany, Austria, Switzerland | script |
-| ETH Zürich, KTH, TU Munich, Aalto | university portals | script |
+| Inria, ELLIS | France; machine learning across Europe | script |
+| ETH Zürich, EPFL | Switzerland | script |
+| KTH, Lund, Uppsala, Stockholm, Karolinska, Umeå, Karlstad, Halmstad, Mid Sweden | Sweden | script |
+| TU Munich, Vienna | Germany, Austria | script |
+| TU Delft, Ghent, VUB Brussels | Netherlands, Belgium | script |
+| Aalto, Helsinki | Finland | script |
+| Any group or chair page | wherever you point it | `watch` |
 | Academic Positions | Europe | in your own browser, through a collector script |
 | OpenAlex, CORDIS | people and funded projects | public APIs |
 
-Where no parser exists yet, `scan` falls back to read-only web search of university vacancy pages, funder calls and field mailing lists. Adding a board is one function: [docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md).
+Where no parser exists yet, `scan` falls back to read-only web search of university vacancy pages, funder calls and field mailing lists. A university on a shared recruitment system is one line in `reference/universities.json`; any other board is one small file: [docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md).
 
 <details>
 <summary><b>Limits worth knowing</b></summary>
 
-- **Coverage is uneven.** EURAXESS has no keyword search for scripts, so the newest offers per research field are walked and scored locally. Jobbnorge and Academic Positions adverts cannot be read in full by script.
-- **Boards change their pages.** The scan warns when a board that used to return results returns none, and `doctor.py` repeats the warning.
-- **Not scanned:** FindAPhD, DAAD, PhDportal and scholarshipdb. They block automated access, including in a browser session.
+- **Coverage is uneven.** EURAXESS has no keyword search for scripts, so the newest offers per research field are walked and scored locally. It sometimes refuses requests when asked too often; the scan says so and the next one catches up. Academic Positions adverts cannot be read by script.
+- **Boards change their pages.** The scan tells a site that is down from a page that changed, `doctor.py --online` checks them all, and a weekly job in this repository opens an issue when one breaks.
+- **Not scanned:** FindAPhD, DAAD, PhDportal and scholarshipdb. They block automated access, including in a browser session. Copenhagen, DTU, SDU, KU Leuven, Luxembourg, CNRS and TU Wien give a script no readable list: `scan` looks at those by web search.
 - **Country figures** in [`reference/countries.md`](reference/countries.md) are orientation, not quotes. Pay and conditions are estimates unless read from the advert or an official table in the session.
-- **Europe only**, and it reads English-language adverts best.
+- **Europe by default.** Name other countries under `extra_countries` in `config/search.json` to keep them too. Adverts in English are read best; in Nordic languages, German, Dutch, French and Italian the keywords, deadlines and language requirements are recognised, other details less often.
 - **It can be wrong.** Read every document before you send it, and read the papers a proposal cites.
 
 </details>
 
 ## Two dashboards, a calendar and a batch mode
 
-- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (pipeline board, deadlines, sortable positions) that works offline and follows your light or dark theme.
+- **Offline HTML dashboard.** `python3 scripts/dashboard.py` writes a single `dashboard.html` (what is new and why it matched, a deadline timeline, sortable positions, applications, letters, board health) that works offline, on a phone too, and follows your light or dark theme.
 - **Terminal dashboard.** `python3 scripts/tui.py` is the same pipeline in the terminal with three views (positions, applications, due). Filter, sort, read details, open adverts, track or dismiss. `--plain` prints it and exits.
 - **Calendar file.** `python3 scripts/ops.py ics` writes `data/deadlines.ics` for your calendar app.
 - **Parallel batch.** `python3 scripts/batch.py --top 8 --workers 3` runs several headless agent workers at once, one position each, and merges their scores when all are done. Run it with `--dry-run` first: every worker spends tokens on your own account, and `--cli codex|gemini|opencode` picks another agent.
@@ -265,13 +272,17 @@ Only Claude Code has been tested end to end. Reports from other CLIs are welcome
 
 ```bash
 python3 scripts/scan.py                          # sweep the boards
+python3 scripts/watch.py add <url> --name "..."  # follow a group's openings page
 python3 scripts/enrich.py                        # read the full adverts, set signals
-python3 scripts/ops.py postings --min 25         # list by prefilter score
+python3 scripts/ops.py new                       # what is new since the last look
+python3 scripts/ops.py audit                     # which keywords and boards earn their place
 python3 scripts/prospect.py scholars "topic"     # who publishes on it (OpenAlex)
 python3 scripts/prospect.py projects "topic"     # what was just funded (CORDIS)
 python3 scripts/alive.py                         # are tracked positions still open?
 python3 scripts/verify.py output/<pack>/         # flag anything not in your CV
-python3 scripts/ops.py stats                     # funnel and answer rates
+python3 scripts/make_print.py output/<pack>/cv.md  # an A4 page to save as PDF
+python3 scripts/ops.py submit <tid>              # record it and keep a copy as sent
+python3 scripts/ops.py stats                     # funnel, answer rates and times
 python3 scripts/ops.py due --days 21             # deadlines and next actions
 python3 scripts/dashboard.py                     # offline HTML dashboard
 python3 scripts/tui.py                           # terminal dashboard
@@ -286,7 +297,7 @@ python3 scripts/batch.py --dry-run               # what a batch would do
 |---|---|---|
 | `profile/` | Your facts, master CV, voice | never |
 | `config/search.json` | Your themes, languages, countries | never |
-| `data/`, `reports/`, `output/`, `documents/`, `dashboard.html` | Postings, tracker, contacts, evaluations, drafts, source documents | never |
+| `data/`, `reports/`, `output/`, `documents/`, `dashboard.html` | Postings, tracker, contacts, letters, evaluations, drafts, source documents | never |
 | `modes/`, `reference/`, `templates/`, `scripts/`, `docs/` | The tool | yes |
 
 `.gitignore` enforces this, `scripts/doctor.py` checks it, and the unit test suite fails if a personal file is tracked. If you fork to contribute, work on a branch with no personal data.
@@ -299,15 +310,16 @@ phd-hunter/
 ├── CLAUDE.md             # Project rules and layout (generated files below derive from it)
 ├── AGENTS.md  GEMINI.md  # Instruction files for other agent CLIs (generated)
 ├── modes/                # What each command does, in plain Markdown
-├── reference/            # Fit rubric, country notes, EURAXESS field IDs
-├── templates/            # Example profile, CV, voice and search config for a fictional candidate
-├── scripts/              # The tools: scan, enrich, ops, prospect, verify, dashboards, batch, mail
+├── reference/            # Fit rubric, country notes, university portals, research terms in ten languages
+├── templates/            # Examples for a fictional candidate, and the dashboard page
+├── scripts/              # The tools: scan, watch, enrich, ops, prospect, verify, dashboards, batch, mail
+│   └── boards/           # One small file per board or family of portals
 ├── docs/                 # Adding a board; the README artwork and the script that draws it
 ├── tests/                # Offline unit tests
 ├── profile/              # Your facts, CV and voice          (git-ignored)
 ├── config/search.json    # Your search settings              (git-ignored)
 ├── documents/            # Your source documents             (git-ignored)
-├── data/                 # Postings, tracker, contacts, ads  (git-ignored)
+├── data/                 # Postings, tracker, people, ads    (git-ignored)
 ├── reports/              # Evaluations, rankings, briefs     (git-ignored)
 └── output/               # Application packs                 (git-ignored)
 ```
@@ -361,7 +373,7 @@ Your profile, tracker and drafts are local files in git-ignored folders. Your do
 <details>
 <summary><b>A board returns nothing. What now?</b></summary>
 
-The page layout probably changed. `scan` and `doctor.py --online` both say which board it is, and the parser is one function you can fix ([docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md)).
+The page layout probably changed. `scan` and `doctor.py --online` both say which board it is, and the parser is one small file you can fix ([docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md)).
 
 </details>
 
@@ -369,11 +381,11 @@ The page layout probably changed. `scan` and `doctor.py --online` both say which
 
 phd-hunter is small on purpose: Python standard library, plain Markdown instructions, no build step. Good first contributions:
 
-- A parser for another board or university portal ([docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md))
+- Another board or university portal ([docs/ADDING_A_BOARD.md](docs/ADDING_A_BOARD.md))
 - A fix when a board changes its page
 - Corrections and sources for [`reference/countries.md`](reference/countries.md)
 - More EURAXESS field IDs in `reference/euraxess-fields.json`
-- Language patterns in `scripts/enrich.py`, with a test case
+- Language patterns in `scripts/advert.py` and research terms in `reference/terms.json`, with a test case
 - Translations or field-specific variants of the files in `modes/`
 - Reports from running it in an agent CLI other than Claude Code
 
@@ -387,7 +399,7 @@ No personal data, ever, and nothing that logs in, posts, sends or gets around a 
 
 ## Credits and licence
 
-Inspired by [career-ops](https://github.com/career-ops-hq/career-ops) and [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search). Data on people and projects comes from [OpenAlex](https://openalex.org) and [CORDIS](https://cordis.europa.eu).
+Inspired by [career-ops](https://github.com/career-ops-hq/career-ops) (families of boards, safe parallel writes, repost detection, calibrating scores against outcomes, offer preparation) and [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search) (the guard against hidden text, the check for copied wording, the second reader, the frozen copy of what was sent). The ideas are theirs; the code here is written for this project. Data on people and projects comes from [OpenAlex](https://openalex.org) and [CORDIS](https://cordis.europa.eu).
 
 ### Forks, attribution and the name
 

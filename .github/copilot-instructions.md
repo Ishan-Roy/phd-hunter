@@ -23,6 +23,7 @@ the tool and the workspace. GitHub Copilot: ask in agent mode, e.g. "phd-hunter 
 | `evaluate` | Deep-evaluate one position and write a report | `modes/evaluate.md` |
 | `inbox` | Turn emails into tracker updates, and outreach drafts into unsent emails | `modes/inbox.md` |
 | `interview` | Prepare for an interview on a tracked application | `modes/interview.md` |
+| `offer` | Prepare a decision on an offer | `modes/offer.md` |
 | `outreach` | Find the right people and draft messages to them | `modes/outreach.md` |
 | `proposal` | Draft a research proposal, project outline or research statement for one position | `modes/proposal.md` |
 | `prospect` | Find supervisors, groups and newly funded projects on a topic before a position is advertised | `modes/prospect.md` |
@@ -30,6 +31,7 @@ the tool and the workspace. GitHub Copilot: ask in agent mode, e.g. "phd-hunter 
 | `scan` | Find new positions | `modes/scan.md` |
 | `setup` | Build the candidate's profile and search settings | `modes/setup.md` |
 | `status` | Tracker overview, deadlines, follow-ups and outcomes | `modes/status.md` |
+| `watch` | Keep an eye on the web pages of chosen groups, chairs and graduate schools, where many positions appear before or instead of a job board | `modes/watch.md` |
 
 ## Tools
 

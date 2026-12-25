@@ -20,7 +20,8 @@ is slower than the others by design.
    this candidate can do it. Let them choose or redirect. Their idea beats a
    polished one they cannot defend in an interview.
 4. **Write** → `output/<tid>-<slug>/proposal.md`, in the voice of
-   `profile/voice.md`, within the limit:
+   `profile/voice.md`, within the limit (first line `> limit: 1500 words`, so
+   `verify.py` checks it):
    - **Problem and relevance**: what is unsolved, and for whom it matters
    - **What is known and the gap**: the few verified references that carry the argument
    - **Research question(s)**: one main, two or three sub-questions at most
@@ -38,7 +39,7 @@ is slower than the others by design.
    about the candidate is in `profile/cv.md`; the word count is inside the
    limit; the document answers the call's own questions in its own terms.
    List the three weakest points a reviewer would attack, with a line on each.
-6. Reference list in one consistent style. `python3 scripts/make_docx.py <file>` to convert.
+6. Reference list in one consistent style. `python3 scripts/make_print.py <file>` for a page to save as PDF, `make_docx.py` for Word.
 
 Tell the candidate plainly that the argument is theirs to own: they should
 read the cited papers themselves before submitting.

@@ -15,44 +15,26 @@ Keys
   t              track the position   d           dismiss it
   r              reload from disk     q           quit
 
+Marks: ! blocked by a gate   * tracked   + new since you last ran `ops.py new`
+
 Standard library only (curses). Tracking and dismissing go through the same
 code as scripts/ops.py; nothing here sends or submits anything.
 """
 import argparse
-import csv
-import datetime as dt
-import json
 import sys
 import textwrap
 import webbrowser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-STORE = ROOT / "data" / "postings.json"
-TRACKER = ROOT / "data" / "tracker.csv"
-CONTACTS = ROOT / "data" / "contacts.csv"
-TODAY = dt.date.today()
-T_FIELDS = ["tid", "added", "institution", "country", "position", "url", "deadline", "status",
-            "fit", "supervisor", "report", "next_action", "next_date", "notes"]
-OPEN = {"discovered", "evaluated", "shortlisted", "contacted", "drafting"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import store  # noqa: E402
+from agenda import due_items  # noqa: E402
+from store import OPEN, days_left, gated  # noqa: E402
+
 SORTS = ["fit", "prefilter", "deadline"]
 
 
 # ---------- data (no curses below this line until `run`) ----------
-
-def read_csv(path):
-    if not path.exists():
-        return []
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
-
-
-def days_left(iso):
-    try:
-        return (dt.date.fromisoformat(iso) - TODAY).days
-    except (ValueError, TypeError):
-        return None
-
 
 def due_text(iso):
     d = days_left(iso)
@@ -61,17 +43,12 @@ def due_text(iso):
     return f"{iso} ({'closed' if d < 0 else str(d) + 'd'})"
 
 
-def gated(p):
-    return any(f.startswith("gate-") or f.endswith("-blocks") for f in p.get("flags", []))
-
-
 def load():
-    store = json.loads(STORE.read_text()) if STORE.exists() else {}
-    return store, read_csv(TRACKER), read_csv(CONTACTS)
+    return store.load_postings(), store.read_csv(store.TRACKER), store.contacts(), store.read_csv(store.LETTERS)
 
 
-def positions(store, query="", sort="fit", hide_gated=False, floor=15):
-    rows = [p for p in store.values()
+def positions(postings, query="", sort="fit", hide_gated=False, floor=15):
+    rows = [p for p in postings.values()
             if p.get("status") in ("new", "seen", "evaluated", "tracked")
             and (p.get("prefilter", 0) >= floor or p.get("fit"))
             and not (hide_gated and gated(p))
@@ -90,32 +67,11 @@ def applications(tracker, query=""):
     return sorted(rows, key=lambda r: (r["status"] not in OPEN, r.get("deadline") or "9999"))
 
 
-def due_items(tracker, contacts, store, horizon=30):
-    items = []
-    for r in tracker:
-        d = days_left(r.get("deadline"))
-        if r["status"] in OPEN and d is not None and -1 <= d <= horizon:
-            items.append((d, "DEADLINE", f"{r['tid']} {r['institution']}", r["position"], r.get("url", "")))
-        n = days_left(r.get("next_date"))
-        if r.get("next_action") and n is not None and n <= horizon:
-            items.append((n, "ACTION", f"{r['tid']} {r['institution']}", r["next_action"], r.get("url", "")))
-    for c in contacts:
-        sent = days_left(c.get("date"))
-        if c.get("status") == "sent" and sent is not None and sent <= -10:
-            items.append((0, "FOLLOW-UP", c["name"], f"{c['institution']}: sent {-sent} days ago, no reply logged", ""))
-    tracked = {r.get("url") for r in tracker}
-    for p in store.values():
-        d = days_left(p.get("deadline"))
-        if (p.get("fit") or 0) >= 3.8 and p["url"] not in tracked and d is not None and 0 <= d <= horizon:
-            items.append((d, "UNTRACKED", f"fit {p['fit']} {p.get('org', '')}", p["title"], p["url"]))
-    return sorted(items)
-
-
 def position_line(p, width):
     fit = f"{p['fit']:.1f}" if p.get("fit") else " - "
     d = days_left(p.get("deadline"))
     dl = "  --" if d is None else ("shut" if d < 0 else f"{d:3d}d")
-    mark = "!" if gated(p) else ("*" if p.get("status") == "tracked" else " ")
+    mark = "!" if gated(p) else {"tracked": "*", "new": "+"}.get(p.get("status"), " ")
     head = f"{mark}{fit:>4} {p.get('prefilter', 0):3d} {dl} {p.get('country', '')[:11]:11s} "
     return (head + f"{p.get('title', '')}  ·  {p.get('org', '')}")[:width]
 
@@ -138,9 +94,11 @@ def position_detail(p):
            f"Fit: {p.get('fit') or 'not scored'}   Prefilter: {p.get('prefilter', 0)}   {p.get('verdict', '')}"]
     if p.get("flags"):
         out.append("Flags: " + ", ".join(p["flags"]))
+    if p.get("why"):
+        out.append("Matched on: " + p["why"])
     if p.get("signals"):
         out.append("Advert says: " + ", ".join(p["signals"]))
-    for key, label in (("salary", "Pay"), ("duration", "Duration"), ("degree_line", "Degree"), ("report", "Report")):
+    for key, label in (("salary", "Pay"), ("duration", "Duration"), ("start", "Start"), ("places", "Places"), ("credits", "Credits"), ("degree_line", "Degree"), ("report", "Report")):
         if p.get(key):
             out.append(f"{label}: {p[key]}")
     if p.get("contacts"):
@@ -159,41 +117,16 @@ def application_detail(r):
     return out
 
 
-def track(store, tracker, p):
-    """Same effect as `ops.py track`."""
-    if any(r["url"] == p["url"] for r in tracker):
-        return "Already tracked."
-    nums = [int(r["tid"][1:]) for r in tracker if r.get("tid", "").startswith("A") and r["tid"][1:].isdigit()]
-    tid = f"A{max(nums, default=0) + 1:03d}"
-    tracker.append({"tid": tid, "added": TODAY.isoformat(), "institution": p.get("org", ""), "country": p.get("country", ""),
-                    "position": p["title"], "url": p["url"], "deadline": p.get("deadline", ""), "status": "shortlisted",
-                    "fit": p.get("fit", ""), "report": p.get("report", "")})
-    with TRACKER.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=T_FIELDS)
-        w.writeheader()
-        for r in tracker:
-            w.writerow({f: r.get(f, "") for f in T_FIELDS})
-    p["status"], p["tid"] = "tracked", tid
-    STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False))
-    return f"Tracked as {tid}."
-
-
-def dismiss(store, p):
-    p["status"], p["dismiss_reason"] = "dismissed", "dismissed in the terminal dashboard"
-    STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False))
-    return "Dismissed."
-
-
 def plain(width=118):
-    store, tracker, contacts = load()
-    pos = positions(store)
-    print(f"POSITIONS ({len(pos)})   ! gate-blocked   * tracked\n  fit pre  due country     title · institution")
+    postings, tracker, contacts, letters = load()
+    pos = positions(postings)
+    print(f"POSITIONS ({len(pos)})   ! gate-blocked   * tracked   + new since `ops.py new`\n  fit pre  due country     title · institution")
     for p in pos[:25]:
         print(position_line(p, width))
     print(f"\nAPPLICATIONS ({len(tracker)})")
     for r in applications(tracker):
         print(application_line(r, width))
-    items = due_items(tracker, contacts, store)
+    items = due_items(tracker, contacts, letters, postings)
     print(f"\nDUE IN 30 DAYS ({len(items)})")
     for item in items:
         print(due_line(item, width))
@@ -207,17 +140,17 @@ def run(stdscr):
     curses.use_default_colors()
     for i, colour in enumerate((curses.COLOR_CYAN, curses.COLOR_GREEN, curses.COLOR_YELLOW, curses.COLOR_RED), 1):
         curses.init_pair(i, colour, -1)
-    store, tracker, contacts = load()
+    postings, tracker, contacts, letters = load()
     view, sel, top, query, sort, hide, detail, msg = 0, 0, 0, "", 0, False, False, "? for keys"
     names = ["1 Positions", "2 Applications", "3 Due"]
 
     while True:
         if view == 0:
-            rows = positions(store, query, SORTS[sort], hide)
+            rows = positions(postings, query, SORTS[sort], hide)
         elif view == 1:
             rows = applications(tracker, query)
         else:
-            rows = [i for i in due_items(tracker, contacts, store) if not query or query.lower() in " ".join(map(str, i)).lower()]
+            rows = [i for i in due_items(tracker, contacts, letters, postings) if not query or query.lower() in " ".join(map(str, i)).lower()]
         sel = max(0, min(sel, len(rows) - 1))
         h, w = stdscr.getmaxyx()
         detail_h = min(14, max(6, h // 3)) if detail and rows and view < 2 else 0
@@ -282,10 +215,10 @@ def run(stdscr):
         elif key == 27:
             query = ""
         elif key == ord("r"):
-            store, tracker, contacts = load()
+            postings, tracker, contacts, letters = load()
             msg = "Reloaded."
         elif key == ord("?"):
-            msg = "j/k move · 1-3 view · Enter details · / filter · s sort · g gates · o open · t track · d dismiss · r reload · q quit"
+            msg = "+ new · * tracked · ! blocked · j/k move · 1-3 view · Enter details · / filter · s sort · g gates · o open · t track · d dismiss · r reload · q quit"
         elif key == ord("/"):
             curses.echo()
             curses.curs_set(1)
@@ -298,9 +231,12 @@ def run(stdscr):
             url = rows[sel][4] if view == 2 else rows[sel].get("url", "")
             msg = "Opened in your browser." if url and webbrowser.open(url) else "No link for this row."
         elif rows and view == 0 and key == ord("t"):
-            msg = track(store, tracker, rows[sel])
+            msg = store.track(rows[sel]["id"])[1]
+            postings, tracker, contacts, letters = load()
         elif rows and view == 0 and key == ord("d"):
-            msg = dismiss(store, rows[sel])
+            store.dismiss(rows[sel]["id"], "dismissed in the terminal dashboard")
+            postings, tracker, contacts, letters = load()
+            msg = "Dismissed."
 
 
 def main():

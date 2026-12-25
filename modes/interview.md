@@ -3,8 +3,8 @@
 Prepare for an interview on a tracked application. Input: tracker id, and the
 date, format and panel if known.
 
-Load the tracker row, the evaluation report, the submitted pack in `output/`
-(the committee read exactly that), and any people briefs.
+Load the tracker row, the evaluation report, the submitted pack in
+`output/<pack>/submitted-<date>/` (the committee read exactly that) with its `advert.txt`, and any people briefs.
 
 1. **Panel.** Who will be there and what each cares about; refresh their
    recent work (verify, with links).

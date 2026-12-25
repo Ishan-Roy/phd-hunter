@@ -49,12 +49,16 @@ their thesis in their own words and work from that; say the file is thin.
 Start from `templates/search.example.json` and replace its content with theirs:
 
 - `queries`: 10-16 search phrases a job advert in their area would use, from
-  broad field names to specific themes. Include local-language terms where the
-  field has them (e.g. German field names for Germany).
+  broad field names to specific themes. English is enough for most boards:
+  keywords below are also recognised in ten other languages.
 - `weights.strong`: phrases that almost guarantee relevance. `medium`: related
   methods and topics. `weak`: broad field words. `negative`: 30-40 stems from
   fields far from theirs, so unrelated adverts sink. Use lowercase stems
-  (`governanc` matches governance); a term must not be so short it matches by accident.
+  (`governanc` matches governance). A term matches from the start of a word; up
+  to three letters, it must be the whole word. Common research terms are also
+  found in Swedish, Norwegian, Danish, German, Dutch, French, Italian, Spanish,
+  Portuguese and Finnish (`reference/terms.json`). For a theme that is not in
+  that file, add its name in the languages of their preferred countries here.
 - `candidate_languages`: only languages they can work in (about B2 or better).
   A language below that still counts as a gate.
 - `country_bonus`: 0-6 from their preferences; negative for countries they
@@ -66,7 +70,10 @@ Start from `templates/search.example.json` and replace its content with theirs:
 - `sources.academicpositions.fields`: the field pages they would browse on
   academicpositions.com (the slug after `/jobs/field/`). Ask, or open the
   site's browse page in the browser pane and pick with them.
-- Disable boards for countries they exclude.
+- Disable boards for countries they exclude (`python3 scripts/scan.py --boards`
+  lists them). University portals are listed in `reference/universities.json`.
+- `extra_countries`: countries outside Europe they also want. Everything else
+  outside Europe is left out.
 
 ## 6. Check and try it
 
@@ -75,7 +82,11 @@ Start from `templates/search.example.json` and replace its content with theirs:
    as a quick test. Show the top results and ask whether they look right.
    If unrelated adverts rank high, add negative terms; if good ones are
    missing, add queries and strong terms. Then `python3 scripts/scan.py --rescore`.
+   Each result says why it matched, which shows the word to change.
 3. Ask whether they already applied anywhere; add those with
    `python3 scripts/ops.py add --status applied ...` so they are not suggested again.
+
+4. Offer to put the openings pages of groups they already admire on the watch
+   list (`modes/watch.md`).
 
 Finish by naming what is still `CONFIRM`, and suggest `/phd-hunter scan`.
